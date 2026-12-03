@@ -12,7 +12,7 @@
       "savings_external_deposits_major": "0.00",
       "savings_funded_expenses_major": "0.00",
       "savings_withdrawals_major": "0.00",
-      "tax_payments_major": "1200.00",
+      "tax_payments_major": "1100.00",
       "total_spend_major": "0.00"
     },
     "from_utc": "2026-02-01T00:00:00Z",
@@ -33,7 +33,7 @@
       "opening_balance_major": "0.00",
       "opening_date": "2026-03-15",
       "payments_total_major": "0.00",
-      "projected_next_payment_major": "1200.00",
+      "projected_next_payment_major": "1100.00",
       "projection_source": "last_payment",
       "set_aside_total_major": "0.00",
       "shortfall": false,

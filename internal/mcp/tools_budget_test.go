@@ -190,7 +190,7 @@ func TestBudgetReportToolBeforeTaxReserveOpening(t *testing.T) {
 		"currency": "EUR", "monthly_set_aside": "500.00", "start_month": "2026-01",
 		"opening_balance": "300.00", "opening_date": "2026-03-15", "category_id": category,
 	})
-	s.mustCall("entry_add", map[string]any{"type": "expense", "amount": "1200.00", "currency": "EUR", "date": "2026-02-10", "category_id": category})
+	s.mustCall("entry_add", map[string]any{"type": "expense", "amount": "1100.00", "currency": "EUR", "date": "2026-02-10", "category_id": category})
 
 	isError, envelope := s.call("report_budget", map[string]any{"month": "2026-02"})
 	if isError {

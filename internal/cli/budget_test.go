@@ -390,8 +390,8 @@ func seedPreOpeningScenario(t *testing.T, db *sql.DB) {
 		"--due-dates", "01-20,04-20,07-20,10-20",
 	))
 	mustOK(t, entryJSON(t, db, "add", "--type", "income", "--amount", "2000.00", "--currency", "EUR", "--date", "2026-02-01"))
-	mustOK(t, entryJSON(t, db, "add", "--type", "expense", "--amount", "1200.00", "--currency", "EUR", "--date", "2026-02-10", "--category-id", int64ToString(taxCategory)))
-	mustOK(t, entryJSON(t, db, "add", "--type", "expense", "--amount", "1000.00", "--currency", "EUR", "--date", "2026-04-20", "--category-id", int64ToString(taxCategory)))
+	mustOK(t, entryJSON(t, db, "add", "--type", "expense", "--amount", "1100.00", "--currency", "EUR", "--date", "2026-02-10", "--category-id", int64ToString(taxCategory)))
+	mustOK(t, entryJSON(t, db, "add", "--type", "expense", "--amount", "900.00", "--currency", "EUR", "--date", "2026-04-20", "--category-id", int64ToString(taxCategory)))
 }
 
 func TestBudgetReportBeforeTaxReserveOpening(t *testing.T) {
@@ -417,7 +417,7 @@ func TestBudgetReportBeforeTaxReserveOpening(t *testing.T) {
 		t.Fatalf("no shortfall before the opening, got %v", reserve)
 	}
 	// The payment still shows in the month, as before.
-	if details := mustMap(t, data["details"]); details["tax_payments_major"] != "1200.00" {
+	if details := mustMap(t, data["details"]); details["tax_payments_major"] != "1100.00" {
 		t.Fatalf("tax payment should still be reported, got %v", details)
 	}
 
@@ -430,7 +430,7 @@ func TestBudgetReportBeforeTaxReserveOpening(t *testing.T) {
 	// still drives the projection, so a real shortfall warns.
 	payload = budgetJSON(t, db, "report", "--month", "2026-03")
 	reserve = mustMap(t, mustOK(t, payload)["tax_reserve"])
-	if reserve["tracked"] != true || reserve["status"] != "tracked" || reserve["balance_major"] != "300.00" || reserve["shortfall_major"] != "900.00" {
+	if reserve["tracked"] != true || reserve["status"] != "tracked" || reserve["balance_major"] != "300.00" || reserve["shortfall_major"] != "800.00" {
 		t.Fatalf("unexpected opening-month reserve %v", reserve)
 	}
 	if warnings := mustAnySlice(t, payload["warnings"]); len(warnings) != 1 {
