@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"boring-budget/internal/domain"
 	"boring-budget/migrations"
 	"github.com/pressly/goose/v3"
 )
@@ -171,4 +172,114 @@ func TestMigration0007MapsLegacySavingsEventsLosslessly(t *testing.T) {
 	if movementCount != 4 {
 		t.Fatalf("expected 4 movements after re-up, got %d", movementCount)
 	}
+}
+
+// TestMigration0007DownKeepsDepositsWrittenAfterUp: after the upgrade the
+// legacy commands write only savings_movements; rolling back must carry those
+// deposits (and edits/deletes of migrated ones) back into savings_events.
+func TestMigration0007DownKeepsDepositsWrittenAfterUp(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(ctx, filepath.Join(t.TempDir(), "down.db"))
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer db.Close()
+
+	gooseTo(t, ctx, db, true, 6)
+	mustExec(t, db, `INSERT INTO bank_accounts (id, alias, last4) VALUES (1, 'Checking', '1111'), (2, 'Savings Bank', '2222')`)
+	mustExec(t, db, `INSERT INTO savings_events (id, event_type, amount_minor, currency_code, event_date_utc, note, destination_bank_account_id) VALUES
+		(1, 'transfer_to_savings', 10000, 'EUR', '2026-01-05T00:00:00Z', 'kept', 2),
+		(2, 'independent_add', 2500, 'EUR', '2026-01-06T00:00:00Z', 'edited', NULL),
+		(3, 'transfer_to_savings', 700, 'EUR', '2026-01-07T00:00:00Z', 'deleted', NULL)`)
+	gooseTo(t, ctx, db, true, 7)
+
+	repo := NewSavingsRepo(db)
+	linked, err := repo.FindActiveAccountByBankAccount(ctx, 2, "EUR")
+	if err != nil || linked == nil {
+		t.Fatalf("migrated linked account missing: %v", err)
+	}
+	// Old-style transfer add after the upgrade (what `savings transfer add` does).
+	src := int64(1)
+	dst := int64(2)
+	added, err := repo.AddEvent(ctx, domainSavingsEventAdd(linked.ID, &src, &dst))
+	if err != nil {
+		t.Fatalf("legacy add after upgrade: %v", err)
+	}
+	// Edit migrated event 2, delete migrated event 3, add a withdrawal and a valuation.
+	movements, err := repo.ListMovements(ctx, domainFilterAll())
+	if err != nil {
+		t.Fatalf("list movements: %v", err)
+	}
+	for _, movement := range movements {
+		if movement.LegacySavingsEventID == nil {
+			continue
+		}
+		switch *movement.LegacySavingsEventID {
+		case 2:
+			movement.AmountMinor = 3000
+			if _, err := repo.SaveMovement(ctx, movement); err != nil {
+				t.Fatalf("edit movement: %v", err)
+			}
+		case 3:
+			if _, err := repo.DeleteMovement(ctx, movement.ID); err != nil {
+				t.Fatalf("delete movement: %v", err)
+			}
+		}
+	}
+	mustExec(t, db, `INSERT INTO savings_movements (account_id, movement_type, amount_minor, currency_code, movement_date_utc) VALUES (?, 'withdrawal', 100, 'EUR', '2026-03-01T00:00:00Z'), (?, 'valuation', 99999, 'EUR', '2026-03-02T00:00:00Z')`, linked.ID, linked.ID)
+
+	gooseTo(t, ctx, db, false, 6)
+
+	type legacyRow struct {
+		id          int64
+		eventType   string
+		amount      int64
+		note        string
+		source      *int64
+		destination *int64
+	}
+	rows, err := db.Query(`SELECT id, event_type, amount_minor, COALESCE(note, ''), source_bank_account_id, destination_bank_account_id FROM savings_events ORDER BY id`)
+	if err != nil {
+		t.Fatalf("query legacy: %v", err)
+	}
+	defer rows.Close()
+	got := []legacyRow{}
+	for rows.Next() {
+		var row legacyRow
+		if err := rows.Scan(&row.id, &row.eventType, &row.amount, &row.note, &row.source, &row.destination); err != nil {
+			t.Fatalf("scan: %v", err)
+		}
+		got = append(got, row)
+	}
+	if len(got) != 3 {
+		t.Fatalf("expected events 1, 2 (edited) and the new transfer; withdrawal/valuation/deleted dropped; got %+v", got)
+	}
+	if got[0].id != 1 || got[0].amount != 10000 || got[0].destination == nil || *got[0].destination != 2 {
+		t.Fatalf("event 1 changed: %+v", got[0])
+	}
+	if got[1].id != 2 || got[1].amount != 3000 || got[1].eventType != "independent_add" {
+		t.Fatalf("event 2 should carry the edit: %+v", got[1])
+	}
+	newRow := got[2]
+	if newRow.eventType != "transfer_to_savings" || newRow.amount != added.AmountMinor || newRow.note != "after upgrade" ||
+		newRow.source == nil || *newRow.source != 1 || newRow.destination == nil || *newRow.destination != 2 {
+		t.Fatalf("post-upgrade transfer not written back: %+v", newRow)
+	}
+}
+
+func domainSavingsEventAdd(accountID int64, source, destination *int64) domain.SavingsEventAddInput {
+	return domain.SavingsEventAddInput{
+		SavingsAccountID:         accountID,
+		EventType:                domain.SavingsEventTypeTransferToSavings,
+		AmountMinor:              4200,
+		CurrencyCode:             "EUR",
+		EventDateUTC:             "2026-02-10T00:00:00Z",
+		SourceBankAccountID:      source,
+		DestinationBankAccountID: destination,
+		Note:                     "after upgrade",
+	}
+}
+
+func domainFilterAll() domain.SavingsMovementListFilter {
+	return domain.SavingsMovementListFilter{IncludeDeleted: true}
 }

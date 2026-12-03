@@ -29,7 +29,7 @@ The format follows a lightweight Keep a Changelog style.
 
 ### Changed
 
-- `savings transfer add` / `savings entry add` now record deposit movements on a savings account (`--savings-account`, else the account linked to the destination bank account, else `Unassigned savings <CUR>`); event payloads add `savings_account_id`. `savings show` and `bank-account balance show` replays include withdrawals and account opening balances. The `savings_events` table is no longer written. The MCP `savings_transfer_add` / `savings_entry_add` tools follow the same rules.
+- `savings transfer add` / `savings entry add` now record deposit movements on a savings account (`--savings-account`, else the account linked to the destination bank account, else `Unassigned savings <CUR>`); event payloads add `savings_account_id`. `savings show` and `bank-account balance show` replays include withdrawals and account opening balances. The `savings_events` table is no longer written; rolling back migration `0007` copies current deposits back into it (withdrawals, valuations, account metadata, savings funding and tax reserve data are lost on rollback). Event `id`s returned by these commands are now savings movement ids (they match the old event ids only for migrated rows without gaps). The MCP `savings_transfer_add` / `savings_entry_add` tools follow the same rules.
 - MCP hardening: message lines are capped at 8 MiB (`-32600`); notes are limited to 4096 characters and names/card selectors to 120 in tool schemas; `data_backup` refuses symlinks and writes the backup with mode `0600`.
 - Report outputs now consistently expose major-unit strings only:
   - `report *` responses and report warning details no longer include `*_minor` keys (nullable amounts are emitted as `*_major: null`)

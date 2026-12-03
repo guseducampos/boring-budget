@@ -480,8 +480,50 @@ END;
 -- +goose Down
 -- +goose StatementBegin
 
--- savings_events is left untouched by Up (legacy rows stay as they were), so
--- Down only removes the new model. Movements recorded after Up are discarded.
+-- Since Up, deposits live only in savings_movements (savings_events is no
+-- longer written). Before dropping the new model, Down writes the current
+-- deposits back into savings_events so the legacy model sees them:
+--   * migrated rows (legacy_savings_event_id set) are replaced by their current
+--     values; deleted movements, or movements changed to withdrawal/valuation,
+--     are removed from savings_events;
+--   * deposits recorded after Up are inserted (origin transfer ->
+--     transfer_to_savings, external -> independent_add; the savings account's
+--     bank account becomes destination_bank_account_id).
+-- Withdrawals, valuations, account names/opening balances, savings funding,
+-- tax reserve data and budget settings have no legacy equivalent and are lost.
+DELETE FROM savings_events
+WHERE id IN (
+    SELECT legacy_savings_event_id
+    FROM savings_movements
+    WHERE legacy_savings_event_id IS NOT NULL
+);
+
+INSERT INTO savings_events (
+    id,
+    event_type,
+    amount_minor,
+    currency_code,
+    event_date_utc,
+    note,
+    source_bank_account_id,
+    destination_bank_account_id,
+    created_at_utc
+)
+SELECT m.legacy_savings_event_id,
+       CASE m.deposit_origin WHEN 'external' THEN 'independent_add' ELSE 'transfer_to_savings' END,
+       m.amount_minor,
+       m.currency_code,
+       m.movement_date_utc,
+       m.note,
+       m.general_bank_account_id,
+       a.bank_account_id,
+       m.created_at_utc
+FROM savings_movements m
+INNER JOIN savings_accounts a ON a.id = m.account_id
+WHERE m.movement_type = 'deposit'
+  AND m.deleted_at_utc IS NULL
+ORDER BY m.id;
+
 DROP TRIGGER IF EXISTS trg_audit_budget_settings_update;
 DROP TRIGGER IF EXISTS trg_audit_budget_settings_upsert;
 DROP TRIGGER IF EXISTS trg_audit_tax_reserve_payments_soft_delete;

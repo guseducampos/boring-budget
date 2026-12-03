@@ -181,7 +181,13 @@ Rules:
     add on the opening date. Deposits and withdrawals dated on or before an account's opening date are skipped (the
     opening balance already contains them), so the replay agrees with the account balance (section 4.11).
     Valuations are ignored. Date windows compare parsed instants, not strings.
-  - the `savings_events` table is frozen (no longer written); it is kept so migration `0007` can be rolled back.
+  - the `savings_events` table is frozen (no longer written). Rolling back `0007` (Down) writes the current active
+    deposits back into it: migrated rows take their current values (deleted or no-longer-deposit movements are
+    removed), deposits recorded after the upgrade are inserted (origin `transfer` -> `transfer_to_savings`, `external`
+    -> `independent_add`, account bank account -> destination). Withdrawals, valuations, account names and openings,
+    savings funding, tax reserve and budget settings have no legacy equivalent and are lost on rollback.
+  - legacy event IDs returned by `transfer add` / `entry add` are now movement IDs (equal to the old event IDs only
+    for migrated rows without gaps; do not rely on it).
 - Original rules (still applied by the replay):
 - Savings are tracked as explicit `savings_events`:
   - `transfer_to_savings` (move from general to savings)
