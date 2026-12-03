@@ -51,15 +51,36 @@ func dataBackup(ctx context.Context, env *Env, args dataBackupArgs) (Result, err
 		return Result{}, &ToolError{Code: "INVALID_ARGUMENT", Message: "backup file path is not accessible", Details: map[string]any{"field": "file", "reason": err.Error()}}
 	}
 
+	// Reserve the path atomically: O_EXCL makes a concurrent create a CONFLICT
+	// and O_NOFOLLOW refuses a symlink planted after the Lstat check. VACUUM
+	// INTO accepts the existing empty file.
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		return Result{}, &ToolError{Code: "INVALID_ARGUMENT", Message: "backup directory cannot be created", Details: map[string]any{"field": "file", "reason": err.Error()}}
+	}
+	reserved, err := os.OpenFile(file, os.O_CREATE|os.O_EXCL|os.O_WRONLY|openNoFollow, 0o600)
+	if err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return Result{}, &ToolError{Code: "CONFLICT", Message: "backup file already exists", Details: map[string]any{"field": "file", "value": file}}
+		}
+		return Result{}, &ToolError{Code: "INVALID_ARGUMENT", Message: "backup file cannot be created", Details: map[string]any{"field": "file", "reason": err.Error()}}
+	}
+	if err := reserved.Close(); err != nil {
+		_ = os.Remove(file)
+		return Result{}, fmt.Errorf("reserve backup file: %w", err)
+	}
+
 	entrySvc, err := newEntryService(env)
 	if err != nil {
+		_ = os.Remove(file)
 		return Result{}, err
 	}
 	svc, err := service.NewPortabilityService(entrySvc, env.DB)
 	if err != nil {
+		_ = os.Remove(file)
 		return Result{}, err
 	}
 	if err := svc.Backup(ctx, file); err != nil {
+		_ = os.Remove(file)
 		return Result{}, err
 	}
 	// The snapshot holds the whole budget: keep it private to the owner.

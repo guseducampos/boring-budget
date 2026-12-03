@@ -52,7 +52,7 @@ func TestDataBackupRefusesSymlinkAndRestrictsPermissions(t *testing.T) {
 		t.Fatalf("backup must not write through a dangling symlink")
 	}
 
-	target := filepath.Join(dir, "backup.db")
+	target := filepath.Join(dir, "nested", "backup.db")
 	s.mustCall("data_backup", map[string]any{"file": target})
 	info, err := os.Stat(target)
 	if err != nil {
@@ -61,4 +61,22 @@ func TestDataBackupRefusesSymlinkAndRestrictsPermissions(t *testing.T) {
 	if perm := info.Mode().Perm(); perm != 0o600 {
 		t.Fatalf("backup permissions = %o, want 600", perm)
 	}
+	if info.Size() == 0 {
+		t.Fatalf("backup file is empty")
+	}
+	dirInfo, err := os.Stat(filepath.Dir(target))
+	if err != nil {
+		t.Fatalf("stat backup dir: %v", err)
+	}
+	if perm := dirInfo.Mode().Perm(); perm != 0o700 {
+		t.Fatalf("created backup dir permissions = %o, want 700", perm)
+	}
+	s.mustFail("data_backup", map[string]any{"file": target}, "CONFLICT")
+
+	// A pre-existing empty file is still a CONFLICT (never overwritten).
+	empty := filepath.Join(dir, "empty.db")
+	if err := os.WriteFile(empty, nil, 0o600); err != nil {
+		t.Fatalf("write empty file: %v", err)
+	}
+	s.mustFail("data_backup", map[string]any{"file": empty}, "CONFLICT")
 }
