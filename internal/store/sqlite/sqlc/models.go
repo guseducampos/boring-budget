@@ -33,6 +33,13 @@ type BankAccount struct {
 	DeletedAtUtc sql.NullString `json:"deleted_at_utc"`
 }
 
+type BudgetSetting struct {
+	ID                 int64         `json:"id"`
+	OwnTransferLabelID sql.NullInt64 `json:"own_transfer_label_id"`
+	CreatedAtUtc       string        `json:"created_at_utc"`
+	UpdatedAtUtc       string        `json:"updated_at_utc"`
+}
+
 type Card struct {
 	ID           int64          `json:"id"`
 	Nickname     string         `json:"nickname"`
@@ -63,6 +70,17 @@ type CreditLiabilityEvent struct {
 	ReferenceTransactionID sql.NullInt64  `json:"reference_transaction_id"`
 	Note                   sql.NullString `json:"note"`
 	CreatedAtUtc           string         `json:"created_at_utc"`
+}
+
+type EntrySavingsFunding struct {
+	ID            int64          `json:"id"`
+	TransactionID int64          `json:"transaction_id"`
+	AccountID     int64          `json:"account_id"`
+	AmountMinor   sql.NullInt64  `json:"amount_minor"`
+	Note          sql.NullString `json:"note"`
+	CreatedAtUtc  string         `json:"created_at_utc"`
+	UpdatedAtUtc  string         `json:"updated_at_utc"`
+	DeletedAtUtc  sql.NullString `json:"deleted_at_utc"`
 }
 
 type FxRateSnapshot struct {
@@ -102,6 +120,19 @@ type MonthlyCapChange struct {
 	ChangedAtUtc   string        `json:"changed_at_utc"`
 }
 
+type SavingsAccount struct {
+	ID                  int64          `json:"id"`
+	Name                string         `json:"name"`
+	Kind                string         `json:"kind"`
+	CurrencyCode        string         `json:"currency_code"`
+	BankAccountID       sql.NullInt64  `json:"bank_account_id"`
+	OpeningBalanceMinor sql.NullInt64  `json:"opening_balance_minor"`
+	OpeningDate         sql.NullString `json:"opening_date"`
+	CreatedAtUtc        string         `json:"created_at_utc"`
+	UpdatedAtUtc        string         `json:"updated_at_utc"`
+	ArchivedAtUtc       sql.NullString `json:"archived_at_utc"`
+}
+
 type SavingsEvent struct {
 	ID                       int64          `json:"id"`
 	EventType                string         `json:"event_type"`
@@ -112,6 +143,23 @@ type SavingsEvent struct {
 	DestinationBankAccountID sql.NullInt64  `json:"destination_bank_account_id"`
 	Note                     sql.NullString `json:"note"`
 	CreatedAtUtc             string         `json:"created_at_utc"`
+}
+
+type SavingsMovement struct {
+	ID                   int64          `json:"id"`
+	AccountID            int64          `json:"account_id"`
+	MovementType         string         `json:"movement_type"`
+	DepositOrigin        sql.NullString `json:"deposit_origin"`
+	AmountMinor          int64          `json:"amount_minor"`
+	CurrencyCode         string         `json:"currency_code"`
+	MovementDateUtc      string         `json:"movement_date_utc"`
+	Note                 sql.NullString `json:"note"`
+	SourceRef            sql.NullString `json:"source_ref"`
+	GeneralBankAccountID sql.NullInt64  `json:"general_bank_account_id"`
+	LegacySavingsEventID sql.NullInt64  `json:"legacy_savings_event_id"`
+	CreatedAtUtc         string         `json:"created_at_utc"`
+	UpdatedAtUtc         string         `json:"updated_at_utc"`
+	DeletedAtUtc         sql.NullString `json:"deleted_at_utc"`
 }
 
 type ScheduledPayment struct {
@@ -146,6 +194,33 @@ type Setting struct {
 	OnboardingCompletedAtUtc   sql.NullString `json:"onboarding_completed_at_utc"`
 	CreatedAtUtc               string         `json:"created_at_utc"`
 	UpdatedAtUtc               string         `json:"updated_at_utc"`
+}
+
+type TaxReservePayment struct {
+	ID             int64          `json:"id"`
+	AmountMinor    int64          `json:"amount_minor"`
+	CurrencyCode   string         `json:"currency_code"`
+	PaymentDateUtc string         `json:"payment_date_utc"`
+	Note           sql.NullString `json:"note"`
+	SourceRef      sql.NullString `json:"source_ref"`
+	CreatedAtUtc   string         `json:"created_at_utc"`
+	UpdatedAtUtc   string         `json:"updated_at_utc"`
+	DeletedAtUtc   sql.NullString `json:"deleted_at_utc"`
+}
+
+type TaxReserveSetting struct {
+	ID                       int64          `json:"id"`
+	CurrencyCode             string         `json:"currency_code"`
+	MonthlySetAsideMinor     int64          `json:"monthly_set_aside_minor"`
+	StartMonthKey            string         `json:"start_month_key"`
+	OpeningDate              sql.NullString `json:"opening_date"`
+	OpeningBalanceMinor      sql.NullInt64  `json:"opening_balance_minor"`
+	PaymentCategoryID        sql.NullInt64  `json:"payment_category_id"`
+	PaymentLabelID           sql.NullInt64  `json:"payment_label_id"`
+	DueDates                 string         `json:"due_dates"`
+	NextPaymentEstimateMinor sql.NullInt64  `json:"next_payment_estimate_minor"`
+	CreatedAtUtc             string         `json:"created_at_utc"`
+	UpdatedAtUtc             string         `json:"updated_at_utc"`
 }
 
 type Transaction struct {

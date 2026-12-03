@@ -19,6 +19,8 @@ Use these codes in `error.code` when `ok=false`.
 | `DB_ERROR` | SQLite operation failed. | `5` |
 | `FX_RATE_UNAVAILABLE` | Required FX rate could not be resolved. | `6` |
 | `CONFIG_ERROR` | Missing/invalid app settings (currency/timezone/onboarding). | `7` |
+| `SAVINGS_ACCOUNT_ARCHIVED` | Write targets an archived savings account. | `2` |
+| `TAX_RESERVE_NOT_CONFIGURED` | Tax reserve command used before `tax-reserve config set`. | `7` |
 | `INTERNAL_ERROR` | Unexpected internal failure. | `1` |
 
 Error object shape:
@@ -43,3 +45,6 @@ Use these codes in `warnings[]` when `ok=true` (or alongside non-fatal results).
 | `ORPHAN_COUNT_THRESHOLD_EXCEEDED` | Orphan entry count is above configured threshold. |
 | `ORPHAN_SPENDING_THRESHOLD_EXCEEDED` | Orphan spending is above configured threshold. |
 | `FX_ESTIMATE_USED` | Future-dated conversion used latest available rate estimate. |
+| `TAX_RESERVE_SHORTFALL` | Projected next tax payment exceeds the tax reserve balance (details: `balance_major`, `projected_next_payment_major`, `shortfall_major`, `next_due_date`). |
+| `SAVINGS_FUNDING_IGNORED` | Budget report ignored savings funding on entries that are not expenses (details: `entry_ids`). |
+| `OTHER_CURRENCY_IGNORED` | Budget report excluded entries/movements in other currencies (details: counts). |

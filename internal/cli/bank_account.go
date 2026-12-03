@@ -769,10 +769,17 @@ func buildAttributedAccountBalances(accounts []domain.BankAccount, links []domai
 				targetID := resolveAccountID(item.eventTargetBankAccountID, savingsLinkedAccountID)
 				applyAccountBalanceDelta(accountBuckets, sourceID, item.currencyCode, -item.amountMinor, 0)
 				applyAccountBalanceDelta(accountBuckets, targetID, item.currencyCode, 0, item.amountMinor)
-			case domain.SavingsEventTypeIndependentAdd:
+			case domain.SavingsEventTypeIndependentAdd, domain.SavingsEventTypeOpeningBalance:
 				state.savings += item.amountMinor
 				targetID := resolveAccountID(item.eventTargetBankAccountID, savingsLinkedAccountID)
 				applyAccountBalanceDelta(accountBuckets, targetID, item.currencyCode, 0, item.amountMinor)
+			case domain.SavingsEventTypeWithdrawal:
+				state.savings -= item.amountMinor
+				state.general += item.amountMinor
+				sourceID := resolveAccountID(item.eventSourceBankAccountID, savingsLinkedAccountID)
+				targetID := resolveAccountID(item.eventTargetBankAccountID, generalLinkedAccountID)
+				applyAccountBalanceDelta(accountBuckets, sourceID, item.currencyCode, 0, -item.amountMinor)
+				applyAccountBalanceDelta(accountBuckets, targetID, item.currencyCode, item.amountMinor, 0)
 			}
 		}
 

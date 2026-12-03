@@ -388,6 +388,15 @@ func (r *EntryRepo) List(ctx context.Context, filter domain.EntryListFilter) ([]
 		labelIDsByTransactionID[labelRow.TransactionID] = append(labelIDsByTransactionID[labelRow.TransactionID], labelRow.LabelID)
 	}
 
+	fundingRows, err := r.queries.ListActiveEntrySavingsFundings(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list entry savings fundings: %w", err)
+	}
+	fundingByTransactionID := make(map[int64]queries.EntrySavingsFunding, len(fundingRows))
+	for _, fundingRow := range fundingRows {
+		fundingByTransactionID[fundingRow.TransactionID] = fundingRow
+	}
+
 	entries := make([]domain.Entry, 0, len(rows))
 	for _, row := range rows {
 		paymentInfo, err := r.loadPaymentInfo(ctx, r.queries, row.ID)
@@ -402,7 +411,12 @@ func (r *EntryRepo) List(ctx context.Context, filter domain.EntryListFilter) ([]
 		if labelIDs == nil {
 			labelIDs = make([]int64, 0)
 		}
-		entries = append(entries, mapSQLCTransactionToDomainEntry(row, labelIDs, paymentInfo))
+		entry := mapSQLCTransactionToDomainEntry(row, labelIDs, paymentInfo)
+		if fundingRow, ok := fundingByTransactionID[row.ID]; ok {
+			funding := mapSQLCEntrySavingsFundingToDomain(fundingRow)
+			entry.FundedBySavings = &funding
+		}
+		entries = append(entries, entry)
 	}
 
 	return entries, nil
@@ -509,7 +523,17 @@ func (r *EntryRepo) getActiveByID(ctx context.Context, id int64) (domain.Entry, 
 		return domain.Entry{}, err
 	}
 
-	return mapSQLCTransactionToDomainEntry(row, labelIDs, paymentInfo), nil
+	entry := mapSQLCTransactionToDomainEntry(row, labelIDs, paymentInfo)
+	fundingRow, err := r.queries.GetActiveEntrySavingsFunding(ctx, id)
+	switch {
+	case err == nil:
+		funding := mapSQLCEntrySavingsFundingToDomain(fundingRow)
+		entry.FundedBySavings = &funding
+	case err != sql.ErrNoRows:
+		return domain.Entry{}, fmt.Errorf("get savings funding for entry %d: %w", id, err)
+	}
+
+	return entry, nil
 }
 
 func mapSQLCTransactionToDomainEntry(row queries.Transaction, labelIDs []int64, paymentInfo entryPaymentInfo) domain.Entry {

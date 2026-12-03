@@ -122,6 +122,8 @@ func NewRootCmd() *cobra.Command {
 		NewSetupCmd(opts),
 		NewDataCmd(opts),
 		NewMCPCmd(opts),
+		NewTaxReserveCmd(opts),
+		NewBudgetCmd(opts),
 	)
 
 	return cmd

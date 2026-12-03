@@ -1,0 +1,27 @@
+{
+  "data": {
+    "movement": {
+      "account_id": 1,
+      "amount_minor": 80000,
+      "created_at_utc": "<timestamp_utc>",
+      "currency_code": "EUR",
+      "deleted_at_utc": null,
+      "deposit_origin": null,
+      "general_bank_account_id": null,
+      "id": 1,
+      "legacy_savings_event_id": null,
+      "movement_date_utc": "2026-03-04T00:00:00Z",
+      "movement_type": "withdrawal",
+      "note": "appliance",
+      "source_ref": "bank:w1",
+      "updated_at_utc": "<timestamp_utc>"
+    }
+  },
+  "error": null,
+  "meta": {
+    "api_version": "v1",
+    "timestamp_utc": "<timestamp_utc>"
+  },
+  "ok": true,
+  "warnings": []
+}

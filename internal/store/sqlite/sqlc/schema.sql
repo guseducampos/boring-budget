@@ -277,3 +277,118 @@ CREATE TABLE IF NOT EXISTS audit_events (
 
 CREATE INDEX IF NOT EXISTS idx_audit_events_entity_time
     ON audit_events (entity_type, entity_id, created_at_utc);
+
+CREATE TABLE IF NOT EXISTS savings_accounts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    kind TEXT NOT NULL DEFAULT 'user' CHECK (kind IN ('user', 'unassigned')),
+    currency_code TEXT NOT NULL CHECK (length(currency_code) = 3),
+    bank_account_id INTEGER REFERENCES bank_accounts(id) ON DELETE SET NULL,
+    opening_balance_minor INTEGER CHECK (opening_balance_minor IS NULL OR opening_balance_minor >= 0),
+    opening_date TEXT,
+    created_at_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    archived_at_utc TEXT,
+    CHECK ((opening_balance_minor IS NULL) = (opening_date IS NULL))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_savings_accounts_name_active
+    ON savings_accounts (lower(name))
+    WHERE archived_at_utc IS NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_savings_accounts_unassigned_currency
+    ON savings_accounts (currency_code)
+    WHERE kind = 'unassigned' AND archived_at_utc IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_savings_accounts_bank_account
+    ON savings_accounts (bank_account_id, currency_code, id)
+    WHERE bank_account_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS savings_movements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    account_id INTEGER NOT NULL REFERENCES savings_accounts(id),
+    movement_type TEXT NOT NULL CHECK (movement_type IN ('deposit', 'withdrawal', 'valuation')),
+    deposit_origin TEXT CHECK (deposit_origin IS NULL OR deposit_origin IN ('transfer', 'external')),
+    amount_minor INTEGER NOT NULL CHECK (amount_minor >= 0),
+    currency_code TEXT NOT NULL CHECK (length(currency_code) = 3),
+    movement_date_utc TEXT NOT NULL,
+    note TEXT,
+    source_ref TEXT,
+    general_bank_account_id INTEGER REFERENCES bank_accounts(id) ON DELETE SET NULL,
+    legacy_savings_event_id INTEGER UNIQUE,
+    created_at_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    deleted_at_utc TEXT,
+    CHECK (movement_type = 'valuation' OR amount_minor > 0),
+    CHECK ((movement_type = 'deposit') = (deposit_origin IS NOT NULL))
+);
+
+CREATE INDEX IF NOT EXISTS idx_savings_movements_account_date
+    ON savings_movements (account_id, movement_date_utc, id)
+    WHERE deleted_at_utc IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_savings_movements_date
+    ON savings_movements (movement_date_utc, id)
+    WHERE deleted_at_utc IS NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_savings_movements_source_ref_active
+    ON savings_movements (source_ref)
+    WHERE source_ref IS NOT NULL AND deleted_at_utc IS NULL;
+
+CREATE TABLE IF NOT EXISTS entry_savings_funding (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    transaction_id INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+    account_id INTEGER NOT NULL REFERENCES savings_accounts(id),
+    amount_minor INTEGER CHECK (amount_minor IS NULL OR amount_minor > 0),
+    note TEXT,
+    created_at_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    deleted_at_utc TEXT
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_entry_savings_funding_transaction_active
+    ON entry_savings_funding (transaction_id)
+    WHERE deleted_at_utc IS NULL;
+
+CREATE TABLE IF NOT EXISTS tax_reserve_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    currency_code TEXT NOT NULL CHECK (length(currency_code) = 3),
+    monthly_set_aside_minor INTEGER NOT NULL CHECK (monthly_set_aside_minor >= 0),
+    start_month_key TEXT NOT NULL,
+    opening_date TEXT,
+    opening_balance_minor INTEGER,
+    payment_category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    payment_label_id INTEGER REFERENCES labels(id) ON DELETE SET NULL,
+    due_dates TEXT NOT NULL DEFAULT '',
+    next_payment_estimate_minor INTEGER CHECK (next_payment_estimate_minor IS NULL OR next_payment_estimate_minor > 0),
+    created_at_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    CHECK ((opening_balance_minor IS NULL) = (opening_date IS NULL))
+);
+
+CREATE TABLE IF NOT EXISTS tax_reserve_payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    amount_minor INTEGER NOT NULL CHECK (amount_minor <> 0),
+    currency_code TEXT NOT NULL CHECK (length(currency_code) = 3),
+    payment_date_utc TEXT NOT NULL,
+    note TEXT,
+    source_ref TEXT,
+    created_at_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    deleted_at_utc TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_tax_reserve_payments_date
+    ON tax_reserve_payments (payment_date_utc, id)
+    WHERE deleted_at_utc IS NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tax_reserve_payments_source_ref_active
+    ON tax_reserve_payments (source_ref)
+    WHERE source_ref IS NOT NULL AND deleted_at_utc IS NULL;
+
+CREATE TABLE IF NOT EXISTS budget_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    own_transfer_label_id INTEGER REFERENCES labels(id) ON DELETE SET NULL,
+    created_at_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);

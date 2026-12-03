@@ -10,74 +10,285 @@ import (
 	"database/sql"
 )
 
-const createSavingsEvent = `-- name: CreateSavingsEvent :execresult
-INSERT INTO savings_events (
-    event_type,
-    amount_minor,
-    currency_code,
-    event_date_utc,
-    source_bank_account_id,
-    destination_bank_account_id,
-    note
-) VALUES (?, ?, ?, ?, ?, ?, ?)
+const archiveSavingsAccount = `-- name: ArchiveSavingsAccount :execresult
+UPDATE savings_accounts
+SET archived_at_utc = ?1,
+    updated_at_utc = ?1
+WHERE id = ?2
+  AND archived_at_utc IS NULL
 `
 
-type CreateSavingsEventParams struct {
-	EventType                string         `json:"event_type"`
-	AmountMinor              int64          `json:"amount_minor"`
-	CurrencyCode             string         `json:"currency_code"`
-	EventDateUtc             string         `json:"event_date_utc"`
-	SourceBankAccountID      sql.NullInt64  `json:"source_bank_account_id"`
-	DestinationBankAccountID sql.NullInt64  `json:"destination_bank_account_id"`
-	Note                     sql.NullString `json:"note"`
+type ArchiveSavingsAccountParams struct {
+	ArchivedAtUtc sql.NullString `json:"archived_at_utc"`
+	ID            int64          `json:"id"`
 }
 
-func (q *Queries) CreateSavingsEvent(ctx context.Context, arg CreateSavingsEventParams) (sql.Result, error) {
-	return q.db.ExecContext(ctx, createSavingsEvent,
-		arg.EventType,
+func (q *Queries) ArchiveSavingsAccount(ctx context.Context, arg ArchiveSavingsAccountParams) (sql.Result, error) {
+	return q.db.ExecContext(ctx, archiveSavingsAccount, arg.ArchivedAtUtc, arg.ID)
+}
+
+const createEntrySavingsFunding = `-- name: CreateEntrySavingsFunding :execresult
+INSERT INTO entry_savings_funding (
+    transaction_id,
+    account_id,
+    amount_minor,
+    note
+) VALUES (?, ?, ?, ?)
+`
+
+type CreateEntrySavingsFundingParams struct {
+	TransactionID int64          `json:"transaction_id"`
+	AccountID     int64          `json:"account_id"`
+	AmountMinor   sql.NullInt64  `json:"amount_minor"`
+	Note          sql.NullString `json:"note"`
+}
+
+func (q *Queries) CreateEntrySavingsFunding(ctx context.Context, arg CreateEntrySavingsFundingParams) (sql.Result, error) {
+	return q.db.ExecContext(ctx, createEntrySavingsFunding,
+		arg.TransactionID,
+		arg.AccountID,
 		arg.AmountMinor,
-		arg.CurrencyCode,
-		arg.EventDateUtc,
-		arg.SourceBankAccountID,
-		arg.DestinationBankAccountID,
 		arg.Note,
 	)
 }
 
-const listSavingsEvents = `-- name: ListSavingsEvents :many
-SELECT id, event_type, amount_minor, currency_code, event_date_utc, source_bank_account_id, destination_bank_account_id, note, created_at_utc
-FROM savings_events
-WHERE (?1 IS NULL OR event_date_utc >= ?1)
-  AND (?2 IS NULL OR event_date_utc <= ?2)
-  AND (?3 IS NULL OR event_type = ?3)
-ORDER BY event_date_utc, id
+const createSavingsAccount = `-- name: CreateSavingsAccount :execresult
+INSERT INTO savings_accounts (
+    name,
+    kind,
+    currency_code,
+    bank_account_id,
+    opening_balance_minor,
+    opening_date
+) VALUES (?, ?, ?, ?, ?, ?)
 `
 
-type ListSavingsEventsParams struct {
-	DateFromUtc interface{} `json:"date_from_utc"`
-	DateToUtc   interface{} `json:"date_to_utc"`
-	EventType   interface{} `json:"event_type"`
+type CreateSavingsAccountParams struct {
+	Name                string         `json:"name"`
+	Kind                string         `json:"kind"`
+	CurrencyCode        string         `json:"currency_code"`
+	BankAccountID       sql.NullInt64  `json:"bank_account_id"`
+	OpeningBalanceMinor sql.NullInt64  `json:"opening_balance_minor"`
+	OpeningDate         sql.NullString `json:"opening_date"`
 }
 
-func (q *Queries) ListSavingsEvents(ctx context.Context, arg ListSavingsEventsParams) ([]SavingsEvent, error) {
-	rows, err := q.db.QueryContext(ctx, listSavingsEvents, arg.DateFromUtc, arg.DateToUtc, arg.EventType)
+func (q *Queries) CreateSavingsAccount(ctx context.Context, arg CreateSavingsAccountParams) (sql.Result, error) {
+	return q.db.ExecContext(ctx, createSavingsAccount,
+		arg.Name,
+		arg.Kind,
+		arg.CurrencyCode,
+		arg.BankAccountID,
+		arg.OpeningBalanceMinor,
+		arg.OpeningDate,
+	)
+}
+
+const createSavingsMovement = `-- name: CreateSavingsMovement :execresult
+INSERT INTO savings_movements (
+    account_id,
+    movement_type,
+    deposit_origin,
+    amount_minor,
+    currency_code,
+    movement_date_utc,
+    note,
+    source_ref,
+    general_bank_account_id
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type CreateSavingsMovementParams struct {
+	AccountID            int64          `json:"account_id"`
+	MovementType         string         `json:"movement_type"`
+	DepositOrigin        sql.NullString `json:"deposit_origin"`
+	AmountMinor          int64          `json:"amount_minor"`
+	CurrencyCode         string         `json:"currency_code"`
+	MovementDateUtc      string         `json:"movement_date_utc"`
+	Note                 sql.NullString `json:"note"`
+	SourceRef            sql.NullString `json:"source_ref"`
+	GeneralBankAccountID sql.NullInt64  `json:"general_bank_account_id"`
+}
+
+func (q *Queries) CreateSavingsMovement(ctx context.Context, arg CreateSavingsMovementParams) (sql.Result, error) {
+	return q.db.ExecContext(ctx, createSavingsMovement,
+		arg.AccountID,
+		arg.MovementType,
+		arg.DepositOrigin,
+		arg.AmountMinor,
+		arg.CurrencyCode,
+		arg.MovementDateUtc,
+		arg.Note,
+		arg.SourceRef,
+		arg.GeneralBankAccountID,
+	)
+}
+
+const existsActiveSavingsAccountByID = `-- name: ExistsActiveSavingsAccountByID :one
+SELECT EXISTS(
+    SELECT 1
+    FROM savings_accounts
+    WHERE id = ? AND archived_at_utc IS NULL
+)
+`
+
+func (q *Queries) ExistsActiveSavingsAccountByID(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, existsActiveSavingsAccountByID, id)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const getActiveEntrySavingsFunding = `-- name: GetActiveEntrySavingsFunding :one
+SELECT id, transaction_id, account_id, amount_minor, note, created_at_utc, updated_at_utc, deleted_at_utc
+FROM entry_savings_funding
+WHERE transaction_id = ?
+  AND deleted_at_utc IS NULL
+`
+
+func (q *Queries) GetActiveEntrySavingsFunding(ctx context.Context, transactionID int64) (EntrySavingsFunding, error) {
+	row := q.db.QueryRowContext(ctx, getActiveEntrySavingsFunding, transactionID)
+	var i EntrySavingsFunding
+	err := row.Scan(
+		&i.ID,
+		&i.TransactionID,
+		&i.AccountID,
+		&i.AmountMinor,
+		&i.Note,
+		&i.CreatedAtUtc,
+		&i.UpdatedAtUtc,
+		&i.DeletedAtUtc,
+	)
+	return i, err
+}
+
+const getActiveSavingsAccountByName = `-- name: GetActiveSavingsAccountByName :one
+SELECT id, name, kind, currency_code, bank_account_id, opening_balance_minor, opening_date, created_at_utc, updated_at_utc, archived_at_utc
+FROM savings_accounts
+WHERE lower(name) = lower(?1)
+  AND archived_at_utc IS NULL
+`
+
+func (q *Queries) GetActiveSavingsAccountByName(ctx context.Context, name string) (SavingsAccount, error) {
+	row := q.db.QueryRowContext(ctx, getActiveSavingsAccountByName, name)
+	var i SavingsAccount
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Kind,
+		&i.CurrencyCode,
+		&i.BankAccountID,
+		&i.OpeningBalanceMinor,
+		&i.OpeningDate,
+		&i.CreatedAtUtc,
+		&i.UpdatedAtUtc,
+		&i.ArchivedAtUtc,
+	)
+	return i, err
+}
+
+const getActiveUnassignedSavingsAccount = `-- name: GetActiveUnassignedSavingsAccount :one
+SELECT id, name, kind, currency_code, bank_account_id, opening_balance_minor, opening_date, created_at_utc, updated_at_utc, archived_at_utc
+FROM savings_accounts
+WHERE kind = 'unassigned'
+  AND currency_code = ?1
+  AND archived_at_utc IS NULL
+`
+
+func (q *Queries) GetActiveUnassignedSavingsAccount(ctx context.Context, currencyCode string) (SavingsAccount, error) {
+	row := q.db.QueryRowContext(ctx, getActiveUnassignedSavingsAccount, currencyCode)
+	var i SavingsAccount
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Kind,
+		&i.CurrencyCode,
+		&i.BankAccountID,
+		&i.OpeningBalanceMinor,
+		&i.OpeningDate,
+		&i.CreatedAtUtc,
+		&i.UpdatedAtUtc,
+		&i.ArchivedAtUtc,
+	)
+	return i, err
+}
+
+const getSavingsAccountByID = `-- name: GetSavingsAccountByID :one
+SELECT id, name, kind, currency_code, bank_account_id, opening_balance_minor, opening_date, created_at_utc, updated_at_utc, archived_at_utc
+FROM savings_accounts
+WHERE id = ?
+`
+
+func (q *Queries) GetSavingsAccountByID(ctx context.Context, id int64) (SavingsAccount, error) {
+	row := q.db.QueryRowContext(ctx, getSavingsAccountByID, id)
+	var i SavingsAccount
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Kind,
+		&i.CurrencyCode,
+		&i.BankAccountID,
+		&i.OpeningBalanceMinor,
+		&i.OpeningDate,
+		&i.CreatedAtUtc,
+		&i.UpdatedAtUtc,
+		&i.ArchivedAtUtc,
+	)
+	return i, err
+}
+
+const getSavingsMovementByID = `-- name: GetSavingsMovementByID :one
+SELECT id, account_id, movement_type, deposit_origin, amount_minor, currency_code, movement_date_utc, note, source_ref, general_bank_account_id, legacy_savings_event_id, created_at_utc, updated_at_utc, deleted_at_utc
+FROM savings_movements
+WHERE id = ?
+`
+
+func (q *Queries) GetSavingsMovementByID(ctx context.Context, id int64) (SavingsMovement, error) {
+	row := q.db.QueryRowContext(ctx, getSavingsMovementByID, id)
+	var i SavingsMovement
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.MovementType,
+		&i.DepositOrigin,
+		&i.AmountMinor,
+		&i.CurrencyCode,
+		&i.MovementDateUtc,
+		&i.Note,
+		&i.SourceRef,
+		&i.GeneralBankAccountID,
+		&i.LegacySavingsEventID,
+		&i.CreatedAtUtc,
+		&i.UpdatedAtUtc,
+		&i.DeletedAtUtc,
+	)
+	return i, err
+}
+
+const listActiveEntrySavingsFundings = `-- name: ListActiveEntrySavingsFundings :many
+SELECT id, transaction_id, account_id, amount_minor, note, created_at_utc, updated_at_utc, deleted_at_utc
+FROM entry_savings_funding
+WHERE deleted_at_utc IS NULL
+ORDER BY transaction_id
+`
+
+func (q *Queries) ListActiveEntrySavingsFundings(ctx context.Context) ([]EntrySavingsFunding, error) {
+	rows, err := q.db.QueryContext(ctx, listActiveEntrySavingsFundings)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []SavingsEvent
+	var items []EntrySavingsFunding
 	for rows.Next() {
-		var i SavingsEvent
+		var i EntrySavingsFunding
 		if err := rows.Scan(
 			&i.ID,
-			&i.EventType,
+			&i.TransactionID,
+			&i.AccountID,
 			&i.AmountMinor,
-			&i.CurrencyCode,
-			&i.EventDateUtc,
-			&i.SourceBankAccountID,
-			&i.DestinationBankAccountID,
 			&i.Note,
 			&i.CreatedAtUtc,
+			&i.UpdatedAtUtc,
+			&i.DeletedAtUtc,
 		); err != nil {
 			return nil, err
 		}
@@ -90,4 +301,336 @@ func (q *Queries) ListSavingsEvents(ctx context.Context, arg ListSavingsEventsPa
 		return nil, err
 	}
 	return items, nil
+}
+
+const listActiveSavingsAccountsByBankAccount = `-- name: ListActiveSavingsAccountsByBankAccount :many
+SELECT id, name, kind, currency_code, bank_account_id, opening_balance_minor, opening_date, created_at_utc, updated_at_utc, archived_at_utc
+FROM savings_accounts
+WHERE bank_account_id = ?1
+  AND currency_code = ?2
+  AND kind = 'user'
+  AND archived_at_utc IS NULL
+ORDER BY id
+`
+
+type ListActiveSavingsAccountsByBankAccountParams struct {
+	BankAccountID sql.NullInt64 `json:"bank_account_id"`
+	CurrencyCode  string        `json:"currency_code"`
+}
+
+func (q *Queries) ListActiveSavingsAccountsByBankAccount(ctx context.Context, arg ListActiveSavingsAccountsByBankAccountParams) ([]SavingsAccount, error) {
+	rows, err := q.db.QueryContext(ctx, listActiveSavingsAccountsByBankAccount, arg.BankAccountID, arg.CurrencyCode)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SavingsAccount
+	for rows.Next() {
+		var i SavingsAccount
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Kind,
+			&i.CurrencyCode,
+			&i.BankAccountID,
+			&i.OpeningBalanceMinor,
+			&i.OpeningDate,
+			&i.CreatedAtUtc,
+			&i.UpdatedAtUtc,
+			&i.ArchivedAtUtc,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActiveSavingsMovementsWithBankAccount = `-- name: ListActiveSavingsMovementsWithBankAccount :many
+SELECT m.id, m.account_id, m.movement_type, m.deposit_origin, m.amount_minor, m.currency_code, m.movement_date_utc, m.note, m.general_bank_account_id, m.created_at_utc, a.bank_account_id AS savings_bank_account_id
+FROM savings_movements m
+INNER JOIN savings_accounts a ON a.id = m.account_id
+WHERE m.deleted_at_utc IS NULL
+  AND m.movement_type IN ('deposit', 'withdrawal')
+  AND (?1 IS NULL OR m.movement_date_utc >= ?1)
+  AND (?2 IS NULL OR m.movement_date_utc <= ?2)
+ORDER BY m.movement_date_utc, m.id
+`
+
+type ListActiveSavingsMovementsWithBankAccountParams struct {
+	DateFromUtc interface{} `json:"date_from_utc"`
+	DateToUtc   interface{} `json:"date_to_utc"`
+}
+
+type ListActiveSavingsMovementsWithBankAccountRow struct {
+	ID                   int64          `json:"id"`
+	AccountID            int64          `json:"account_id"`
+	MovementType         string         `json:"movement_type"`
+	DepositOrigin        sql.NullString `json:"deposit_origin"`
+	AmountMinor          int64          `json:"amount_minor"`
+	CurrencyCode         string         `json:"currency_code"`
+	MovementDateUtc      string         `json:"movement_date_utc"`
+	Note                 sql.NullString `json:"note"`
+	GeneralBankAccountID sql.NullInt64  `json:"general_bank_account_id"`
+	CreatedAtUtc         string         `json:"created_at_utc"`
+	SavingsBankAccountID sql.NullInt64  `json:"savings_bank_account_id"`
+}
+
+func (q *Queries) ListActiveSavingsMovementsWithBankAccount(ctx context.Context, arg ListActiveSavingsMovementsWithBankAccountParams) ([]ListActiveSavingsMovementsWithBankAccountRow, error) {
+	rows, err := q.db.QueryContext(ctx, listActiveSavingsMovementsWithBankAccount, arg.DateFromUtc, arg.DateToUtc)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActiveSavingsMovementsWithBankAccountRow
+	for rows.Next() {
+		var i ListActiveSavingsMovementsWithBankAccountRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.MovementType,
+			&i.DepositOrigin,
+			&i.AmountMinor,
+			&i.CurrencyCode,
+			&i.MovementDateUtc,
+			&i.Note,
+			&i.GeneralBankAccountID,
+			&i.CreatedAtUtc,
+			&i.SavingsBankAccountID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSavingsAccounts = `-- name: ListSavingsAccounts :many
+SELECT id, name, kind, currency_code, bank_account_id, opening_balance_minor, opening_date, created_at_utc, updated_at_utc, archived_at_utc
+FROM savings_accounts
+WHERE (?1 = 1 OR archived_at_utc IS NULL)
+ORDER BY id
+`
+
+func (q *Queries) ListSavingsAccounts(ctx context.Context, includeArchived interface{}) ([]SavingsAccount, error) {
+	rows, err := q.db.QueryContext(ctx, listSavingsAccounts, includeArchived)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SavingsAccount
+	for rows.Next() {
+		var i SavingsAccount
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Kind,
+			&i.CurrencyCode,
+			&i.BankAccountID,
+			&i.OpeningBalanceMinor,
+			&i.OpeningDate,
+			&i.CreatedAtUtc,
+			&i.UpdatedAtUtc,
+			&i.ArchivedAtUtc,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSavingsMovements = `-- name: ListSavingsMovements :many
+SELECT id, account_id, movement_type, deposit_origin, amount_minor, currency_code, movement_date_utc, note, source_ref, general_bank_account_id, legacy_savings_event_id, created_at_utc, updated_at_utc, deleted_at_utc
+FROM savings_movements
+WHERE (?1 = 1 OR deleted_at_utc IS NULL)
+  AND (?2 IS NULL OR account_id = ?2)
+  AND (?3 IS NULL OR movement_type = ?3)
+  AND (?4 IS NULL OR movement_date_utc >= ?4)
+  AND (?5 IS NULL OR movement_date_utc <= ?5)
+  AND (?6 IS NULL OR source_ref = ?6)
+ORDER BY movement_date_utc, id
+`
+
+type ListSavingsMovementsParams struct {
+	IncludeDeleted interface{} `json:"include_deleted"`
+	AccountID      interface{} `json:"account_id"`
+	MovementType   interface{} `json:"movement_type"`
+	DateFromUtc    interface{} `json:"date_from_utc"`
+	DateToUtc      interface{} `json:"date_to_utc"`
+	SourceRef      interface{} `json:"source_ref"`
+}
+
+func (q *Queries) ListSavingsMovements(ctx context.Context, arg ListSavingsMovementsParams) ([]SavingsMovement, error) {
+	rows, err := q.db.QueryContext(ctx, listSavingsMovements,
+		arg.IncludeDeleted,
+		arg.AccountID,
+		arg.MovementType,
+		arg.DateFromUtc,
+		arg.DateToUtc,
+		arg.SourceRef,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SavingsMovement
+	for rows.Next() {
+		var i SavingsMovement
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.MovementType,
+			&i.DepositOrigin,
+			&i.AmountMinor,
+			&i.CurrencyCode,
+			&i.MovementDateUtc,
+			&i.Note,
+			&i.SourceRef,
+			&i.GeneralBankAccountID,
+			&i.LegacySavingsEventID,
+			&i.CreatedAtUtc,
+			&i.UpdatedAtUtc,
+			&i.DeletedAtUtc,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const softDeleteEntrySavingsFunding = `-- name: SoftDeleteEntrySavingsFunding :execresult
+UPDATE entry_savings_funding
+SET deleted_at_utc = ?1,
+    updated_at_utc = ?1
+WHERE transaction_id = ?2
+  AND deleted_at_utc IS NULL
+`
+
+type SoftDeleteEntrySavingsFundingParams struct {
+	DeletedAtUtc  sql.NullString `json:"deleted_at_utc"`
+	TransactionID int64          `json:"transaction_id"`
+}
+
+func (q *Queries) SoftDeleteEntrySavingsFunding(ctx context.Context, arg SoftDeleteEntrySavingsFundingParams) (sql.Result, error) {
+	return q.db.ExecContext(ctx, softDeleteEntrySavingsFunding, arg.DeletedAtUtc, arg.TransactionID)
+}
+
+const softDeleteSavingsMovement = `-- name: SoftDeleteSavingsMovement :execresult
+UPDATE savings_movements
+SET deleted_at_utc = ?1,
+    updated_at_utc = ?1
+WHERE id = ?2
+  AND deleted_at_utc IS NULL
+`
+
+type SoftDeleteSavingsMovementParams struct {
+	DeletedAtUtc sql.NullString `json:"deleted_at_utc"`
+	ID           int64          `json:"id"`
+}
+
+func (q *Queries) SoftDeleteSavingsMovement(ctx context.Context, arg SoftDeleteSavingsMovementParams) (sql.Result, error) {
+	return q.db.ExecContext(ctx, softDeleteSavingsMovement, arg.DeletedAtUtc, arg.ID)
+}
+
+const updateSavingsAccount = `-- name: UpdateSavingsAccount :execresult
+UPDATE savings_accounts
+SET name = ?1,
+    bank_account_id = ?2,
+    opening_balance_minor = ?3,
+    opening_date = ?4,
+    updated_at_utc = ?5
+WHERE id = ?6
+  AND archived_at_utc IS NULL
+`
+
+type UpdateSavingsAccountParams struct {
+	Name                string         `json:"name"`
+	BankAccountID       sql.NullInt64  `json:"bank_account_id"`
+	OpeningBalanceMinor sql.NullInt64  `json:"opening_balance_minor"`
+	OpeningDate         sql.NullString `json:"opening_date"`
+	UpdatedAtUtc        string         `json:"updated_at_utc"`
+	ID                  int64          `json:"id"`
+}
+
+func (q *Queries) UpdateSavingsAccount(ctx context.Context, arg UpdateSavingsAccountParams) (sql.Result, error) {
+	return q.db.ExecContext(ctx, updateSavingsAccount,
+		arg.Name,
+		arg.BankAccountID,
+		arg.OpeningBalanceMinor,
+		arg.OpeningDate,
+		arg.UpdatedAtUtc,
+		arg.ID,
+	)
+}
+
+const updateSavingsMovement = `-- name: UpdateSavingsMovement :execresult
+UPDATE savings_movements
+SET account_id = ?1,
+    movement_type = ?2,
+    deposit_origin = ?3,
+    amount_minor = ?4,
+    currency_code = ?5,
+    movement_date_utc = ?6,
+    note = ?7,
+    source_ref = ?8,
+    general_bank_account_id = ?9,
+    updated_at_utc = ?10
+WHERE id = ?11
+  AND deleted_at_utc IS NULL
+`
+
+type UpdateSavingsMovementParams struct {
+	AccountID            int64          `json:"account_id"`
+	MovementType         string         `json:"movement_type"`
+	DepositOrigin        sql.NullString `json:"deposit_origin"`
+	AmountMinor          int64          `json:"amount_minor"`
+	CurrencyCode         string         `json:"currency_code"`
+	MovementDateUtc      string         `json:"movement_date_utc"`
+	Note                 sql.NullString `json:"note"`
+	SourceRef            sql.NullString `json:"source_ref"`
+	GeneralBankAccountID sql.NullInt64  `json:"general_bank_account_id"`
+	UpdatedAtUtc         string         `json:"updated_at_utc"`
+	ID                   int64          `json:"id"`
+}
+
+func (q *Queries) UpdateSavingsMovement(ctx context.Context, arg UpdateSavingsMovementParams) (sql.Result, error) {
+	return q.db.ExecContext(ctx, updateSavingsMovement,
+		arg.AccountID,
+		arg.MovementType,
+		arg.DepositOrigin,
+		arg.AmountMinor,
+		arg.CurrencyCode,
+		arg.MovementDateUtc,
+		arg.Note,
+		arg.SourceRef,
+		arg.GeneralBankAccountID,
+		arg.UpdatedAtUtc,
+		arg.ID,
+	)
 }

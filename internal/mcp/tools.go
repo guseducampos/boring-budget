@@ -51,10 +51,12 @@ func newEntryService(env *Env) (*service.EntryService, error) {
 }
 
 func newSavingsService(env *Env) (*service.SavingsService, error) {
+	savingsRepo := sqlitestore.NewSavingsRepo(env.DB)
 	svc, err := service.NewSavingsService(
 		sqlitestore.NewEntryRepo(env.DB),
-		sqlitestore.NewSavingsRepo(env.DB),
+		savingsRepo,
 		service.WithSavingsBalanceLinkReader(sqlitestore.NewBankAccountRepo(env.DB)),
+		service.WithSavingsAccountResolver(savingsRepo),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("savings service init: %w", err)

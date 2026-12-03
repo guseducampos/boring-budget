@@ -23,13 +23,23 @@ type SavingsBalanceLinkReader interface {
 	ListBalanceLinks(ctx context.Context) ([]domain.BalanceAccountLink, error)
 }
 
+// SavingsAccountResolver resolves the savings account a legacy savings event
+// (transfer add / entry add) is recorded on.
+type SavingsAccountResolver interface {
+	GetAccount(ctx context.Context, id int64) (domain.SavingsAccount, error)
+	FindActiveAccountByBankAccount(ctx context.Context, bankAccountID int64, currencyCode string) (*domain.SavingsAccount, error)
+	GetOrCreateUnassignedAccount(ctx context.Context, currencyCode string) (domain.SavingsAccount, error)
+}
+
 type SavingsService struct {
 	entryReader SavingsEntryReader
 	eventRepo   SavingsEventRepository
 	linkReader  SavingsBalanceLinkReader
+	accounts    SavingsAccountResolver
 }
 
 type SavingsAddInput struct {
+	SavingsAccountID         *int64
 	AmountMinor              int64
 	CurrencyCode             string
 	EventDateUTC             string
@@ -72,6 +82,12 @@ type SavingsServiceOption func(*SavingsService)
 func WithSavingsBalanceLinkReader(linkReader SavingsBalanceLinkReader) SavingsServiceOption {
 	return func(service *SavingsService) {
 		service.linkReader = linkReader
+	}
+}
+
+func WithSavingsAccountResolver(resolver SavingsAccountResolver) SavingsServiceOption {
+	return func(service *SavingsService) {
+		service.accounts = resolver
 	}
 }
 
@@ -181,7 +197,13 @@ func (s *SavingsService) addEvent(ctx context.Context, eventType string, input S
 		return domain.SavingsEvent{}, err
 	}
 
+	savingsAccountID, err := s.resolveSavingsAccountID(ctx, input.SavingsAccountID, destinationBankAccountID, normalizedCurrency)
+	if err != nil {
+		return domain.SavingsEvent{}, err
+	}
+
 	return s.eventRepo.AddEvent(ctx, domain.SavingsEventAddInput{
+		SavingsAccountID:         savingsAccountID,
 		EventType:                normalizedEventType,
 		AmountMinor:              input.AmountMinor,
 		CurrencyCode:             normalizedCurrency,
@@ -230,8 +252,11 @@ func (s *SavingsService) computeView(ctx context.Context, entryFilter domain.Ent
 			case domain.SavingsEventTypeTransferToSavings:
 				state.general -= item.amountMinor
 				state.savings += item.amountMinor
-			case domain.SavingsEventTypeIndependentAdd:
+			case domain.SavingsEventTypeIndependentAdd, domain.SavingsEventTypeOpeningBalance:
 				state.savings += item.amountMinor
+			case domain.SavingsEventTypeWithdrawal:
+				state.savings -= item.amountMinor
+				state.general += item.amountMinor
 			default:
 				return domain.SavingsBalanceView{}, domain.ErrInvalidSavingsEventType
 			}
@@ -400,4 +425,43 @@ func copyInt64Ptr(value *int64) *int64 {
 	}
 	copied := *value
 	return &copied
+}
+
+// resolveSavingsAccountID picks the savings account for a legacy savings event:
+// the explicit account, else the active account linked to the destination
+// bank account (same currency), else the per-currency unassigned account.
+func (s *SavingsService) resolveSavingsAccountID(ctx context.Context, explicit *int64, destinationBankAccountID *int64, currencyCode string) (int64, error) {
+	if s.accounts == nil {
+		if explicit != nil {
+			return *explicit, nil
+		}
+		return 0, nil
+	}
+	if explicit != nil {
+		account, err := s.accounts.GetAccount(ctx, *explicit)
+		if err != nil {
+			return 0, err
+		}
+		if account.ArchivedAtUTC != nil {
+			return 0, domain.ErrSavingsAccountArchived
+		}
+		if account.CurrencyCode != currencyCode {
+			return 0, domain.ErrSavingsMovementCurrency
+		}
+		return account.ID, nil
+	}
+	if destinationBankAccountID != nil {
+		account, err := s.accounts.FindActiveAccountByBankAccount(ctx, *destinationBankAccountID, currencyCode)
+		if err != nil {
+			return 0, err
+		}
+		if account != nil {
+			return account.ID, nil
+		}
+	}
+	account, err := s.accounts.GetOrCreateUnassignedAccount(ctx, currencyCode)
+	if err != nil {
+		return 0, err
+	}
+	return account.ID, nil
 }

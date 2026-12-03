@@ -1,0 +1,60 @@
+{
+  "data": {
+    "status": {
+      "as_of_date": "2026-03-31",
+      "balance_minor": 37000,
+      "currency_code": "EUR",
+      "first_accrual_month": "2026-03",
+      "monthly_set_aside_minor": 50000,
+      "months_accrued": 1,
+      "next_due_date": "2026-04-20",
+      "opening_balance_minor": 90000,
+      "opening_date": "2026-02-28",
+      "payments": [
+        {
+          "amount_minor": 110000,
+          "date_utc": "2026-03-20T00:00:00Z",
+          "id": 5,
+          "source": "entry"
+        },
+        {
+          "amount_minor": -5000,
+          "date_utc": "2026-03-25T00:00:00Z",
+          "id": 6,
+          "source": "entry"
+        },
+        {
+          "amount_minor": -2000,
+          "date_utc": "2026-03-28T00:00:00Z",
+          "id": 1,
+          "source": "manual"
+        }
+      ],
+      "payments_total_minor": 103000,
+      "projected_next_payment_minor": 110000,
+      "projection_source": "last_payment",
+      "set_aside_total_minor": 50000,
+      "shortfall": true,
+      "shortfall_minor": 73000
+    }
+  },
+  "error": null,
+  "meta": {
+    "api_version": "v1",
+    "timestamp_utc": "<timestamp_utc>"
+  },
+  "ok": true,
+  "warnings": [
+    {
+      "code": "TAX_RESERVE_SHORTFALL",
+      "details": {
+        "balance_major": "370.00",
+        "currency_code": "EUR",
+        "next_due_date": "2026-04-20",
+        "projected_next_payment_major": "1100.00",
+        "shortfall_major": "730.00"
+      },
+      "message": "projected next tax payment exceeds the tax reserve balance"
+    }
+  ]
+}

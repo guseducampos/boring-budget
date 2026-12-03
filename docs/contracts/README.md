@@ -27,7 +27,8 @@ This folder defines deterministic JSON contract examples for agent integrations.
 Rules:
 - Fixtures are canonicalized in tests before comparison; JSON object key order is not semantically relevant.
 - Persistence and core transaction entities remain minor-unit based (`amount_minor`) plus `currency_code`.
-- Entry contracts may include optional bank-account attribution fields (`bank_account_id`).
+- Entry contracts may include optional bank-account attribution fields (`bank_account_id`) and an optional `funded_by_savings` object (`entry_id`, `account_id`, `amount_minor|null`, `note`, `created_at_utc`).
+- Savings-account, movement, funding and tax-reserve contracts are entity contracts (`*_minor`); `budget report` is a report contract (`*_major` only, including warning details).
 - Report contracts (`report *` and report export) expose amount fields in major-unit string form (`*_major`) and must not include `*_minor` keys.
 - Human-facing commands may accept major-unit input flags (for example, `--amount`) with deterministic conversion.
 - Use ISO-8601 UTC timestamps (`...Z`).
@@ -58,5 +59,10 @@ Rules:
 - `data-export.json`: `data export --resource entries --output json` success contract.
 - `data-export-report.json`: `data export --resource report --output json` success contract.
 - `mcp-tools-list.json`: `boring-budget mcp` `tools/list` result (tool names, input schemas, annotations). See `docs/MCP.md`.
+- `savings-account-list.json`: `savings account list --as-of ... --output json` (accounts with derived balance and last valuation).
+- `savings-movement-add.json`: `savings movement add --output json` (also the shape of `movement` in update/delete/list).
+- `entry-savings-funding-set.json`: `entry savings-funding set --output json`.
+- `tax-reserve-show.json`: `tax-reserve show --as-of ... --output json` with `TAX_RESERVE_SHORTFALL` warning.
+- `budget-report.json`: `budget report --month ... --output json` (report contract: `*_major` only).
 - `errors.md`: stable error and warning code catalog.
 - `exit-codes.md`: stable CLI exit-code table.
