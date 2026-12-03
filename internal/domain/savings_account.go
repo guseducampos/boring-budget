@@ -151,8 +151,6 @@ type SavingsAccountBalance struct {
 	LastValuation          *SavingsValuation `json:"last_valuation"`
 }
 
-// EntrySavingsFunding marks an expense entry as (partly) paid from a savings
-// account. AmountMinor nil means the full entry amount.
 // SavingsAccountListItem is the list/show contract shape: the account fields
 // plus its derived balance.
 type SavingsAccountListItem struct {
@@ -160,6 +158,8 @@ type SavingsAccountListItem struct {
 	Balance SavingsAccountBalance `json:"balance"`
 }
 
+// EntrySavingsFunding marks an expense entry as (partly) paid from a savings
+// account. AmountMinor nil means the full entry amount.
 type EntrySavingsFunding struct {
 	EntryID      int64   `json:"entry_id"`
 	AccountID    int64   `json:"account_id"`
