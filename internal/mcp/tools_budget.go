@@ -39,7 +39,7 @@ func nullableAmountSchema(description string) Schema {
 }
 
 func nullableDateSchema(description string) Schema {
-	return Schema{"type": []string{"string", "null"}, "minLength": 1, "description": description + " (YYYY-MM-DD), or null"}
+	return Schema{"type": []string{"string", "null"}, "pattern": `^[0-9]{4}-[0-9]{2}-[0-9]{2}$`, "description": description + " (YYYY-MM-DD), or null"}
 }
 
 func confirmSchema() Schema {
