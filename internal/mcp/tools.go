@@ -20,6 +20,7 @@ var builtinToolsets = []Toolset{
 	registerSavingsTools,
 	registerReportTools,
 	registerDataTools,
+	registerBudgetTools,
 }
 
 // DefaultRegistry returns a registry with every built-in tool registered.

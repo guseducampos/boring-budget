@@ -7,6 +7,7 @@ import (
 
 	"boring-budget/internal/cli/output"
 	"boring-budget/internal/domain"
+	"boring-budget/internal/service"
 )
 
 // ToolError is a handler failure with an explicit stable error code from
@@ -88,6 +89,27 @@ var errorClasses = []errorClass{
 	{domain.ErrInvalidReportScope, "INVALID_ARGUMENT", "report scope is invalid"},
 	{domain.ErrInvalidReportGrouping, "INVALID_ARGUMENT", "group_by must be one of: day|week|month"},
 	{domain.ErrInvalidReportPeriod, "INVALID_ARGUMENT", "report period is invalid"},
+	{domain.ErrInvalidSavingsAccountID, "INVALID_ARGUMENT", "savings account id must be a positive integer"},
+	{domain.ErrInvalidSavingsAccountName, "INVALID_ARGUMENT", fmt.Sprintf("savings account name is required (at most %d characters)", domain.SavingsAccountNameMaxLength)},
+	{domain.ErrInvalidOpeningBalance, "INVALID_ARGUMENT", "opening balance must be zero or positive"},
+	{domain.ErrInvalidOpeningDate, "INVALID_ARGUMENT", "opening date must be YYYY-MM-DD"},
+	{domain.ErrOpeningBalanceIncomplete, "INVALID_ARGUMENT", "opening balance and opening date must be set together"},
+	{domain.ErrInvalidSavingsMovementID, "INVALID_ARGUMENT", "movement id must be a positive integer"},
+	{domain.ErrInvalidSavingsMovementType, "INVALID_ARGUMENT", "type must be one of: deposit|withdrawal|valuation"},
+	{domain.ErrInvalidSavingsDepositOrigin, "INVALID_ARGUMENT", "origin must be one of: transfer|external (deposits only)"},
+	{domain.ErrSavingsMovementCurrency, "INVALID_ARGUMENT", "movement currency must match the savings account currency"},
+	{domain.ErrNoSavingsMovementUpdateFields, "INVALID_ARGUMENT", "at least one update field is required"},
+	{domain.ErrNoSavingsAccountUpdateFields, "INVALID_ARGUMENT", "at least one update field is required"},
+	{domain.ErrSavingsFundingRequiresExpense, "INVALID_ARGUMENT", "savings funding requires an expense entry"},
+	{domain.ErrSavingsFundingExceedsEntry, "INVALID_ARGUMENT", "savings funding amount exceeds entry amount"},
+	{domain.ErrSavingsFundingCurrencyMismatch, "INVALID_ARGUMENT", "savings funding account currency must match entry currency"},
+	{domain.ErrInvalidTaxSetAside, "INVALID_ARGUMENT", "monthly set-aside must be zero or positive"},
+	{domain.ErrInvalidDueDates, "INVALID_ARGUMENT", "due dates must be MM-DD values"},
+	{domain.ErrInvalidTaxPaymentID, "INVALID_ARGUMENT", "payment id must be a positive integer"},
+	{domain.ErrTaxPaymentCurrency, "INVALID_ARGUMENT", "tax payment currency must match the tax reserve currency"},
+	{domain.ErrInvalidTaxPaymentEstimate, "INVALID_ARGUMENT", "next payment estimate must be greater than zero"},
+	{domain.ErrTaxReserveRequiresSetAside, "INVALID_ARGUMENT", "monthly set-aside and start month are required on first configuration"},
+	{service.ErrBudgetCurrencyRequired, "INVALID_ARGUMENT", "currency is required (no tax reserve or default currency configured)"},
 
 	{domain.ErrCategoryNotFound, "NOT_FOUND", "category not found"},
 	{domain.ErrLabelNotFound, "NOT_FOUND", "label not found"},
@@ -96,10 +118,20 @@ var errorClasses = []errorClass{
 	{domain.ErrCardNotFound, "NOT_FOUND", "card not found"},
 	{domain.ErrCapNotFound, "NOT_FOUND", "cap not found"},
 	{domain.ErrSettingsNotFound, "NOT_FOUND", "settings not found"},
+	{domain.ErrSavingsAccountNotFound, "NOT_FOUND", "savings account not found"},
+	{domain.ErrSavingsMovementNotFound, "NOT_FOUND", "savings movement not found"},
+	{domain.ErrSavingsFundingNotFound, "NOT_FOUND", "entry savings funding not found"},
+	{domain.ErrTaxPaymentNotFound, "NOT_FOUND", "tax payment not found"},
+
+	{domain.ErrSavingsAccountArchived, "SAVINGS_ACCOUNT_ARCHIVED", "savings account is archived"},
+	{domain.ErrTaxReserveNotConfigured, "TAX_RESERVE_NOT_CONFIGURED", "tax reserve is not configured (run tax_reserve_config_set)"},
 
 	{domain.ErrCategoryNameConflict, "CONFLICT", "category name already exists"},
 	{domain.ErrLabelNameConflict, "CONFLICT", "label name already exists"},
 	{domain.ErrCardLookupAmbiguous, "CONFLICT", "card lookup matches multiple cards"},
+	{domain.ErrSavingsAccountNameConflict, "CONFLICT", "savings account name already exists"},
+	{domain.ErrSavingsSourceRefConflict, "CONFLICT", "savings movement source_ref already exists"},
+	{domain.ErrTaxPaymentSourceRefExists, "CONFLICT", "tax payment source_ref already exists"},
 
 	{domain.ErrStorage, "DB_ERROR", "database operation failed"},
 }

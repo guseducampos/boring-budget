@@ -66,6 +66,52 @@
       }
     },
     {
+      "name": "budget_config_set",
+      "title": "Set budget settings",
+      "description": "Set (or clear with null) the label that marks entries as transfers between own accounts (neither income nor expense). Mirrors `budget config set`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "own_transfer_label_id": {
+            "description": "Own-transfer label ID, or null to clear.",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "own_transfer_label_id"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Set budget settings",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "budget_config_show",
+      "title": "Budget settings",
+      "description": "Show budget model settings. Mirrors `budget config show`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Budget settings",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "category_add",
       "title": "Add category",
       "description": "Create a category and return it. Names are unique case-insensitively (CONFLICT otherwise). Mirrors `category add`.",
@@ -159,11 +205,13 @@
           },
           "card_lookup": {
             "description": "Card selector by lookup text (payment_method card).",
+            "maxLength": 120,
             "minLength": 1,
             "type": "string"
           },
           "card_nickname": {
             "description": "Card selector by exact nickname (payment_method card).",
+            "maxLength": 120,
             "minLength": 1,
             "type": "string"
           },
@@ -193,6 +241,7 @@
           },
           "note": {
             "description": "Optional note.",
+            "maxLength": 4096,
             "type": "string"
           },
           "payment_method": {
@@ -278,11 +327,13 @@
           },
           "card_lookup": {
             "description": "Filter by card lookup text.",
+            "maxLength": 120,
             "minLength": 1,
             "type": "string"
           },
           "card_nickname": {
             "description": "Filter by exact card nickname.",
+            "maxLength": 120,
             "minLength": 1,
             "type": "string"
           },
@@ -316,6 +367,7 @@
           },
           "note_contains": {
             "description": "Case-insensitive substring match on note.",
+            "maxLength": 4096,
             "type": "string"
           },
           "payment_method": {
@@ -353,6 +405,80 @@
       }
     },
     {
+      "name": "entry_savings_funding_clear",
+      "title": "Clear savings funding",
+      "description": "Remove the savings funding of an entry. Requires confirm: true. Mirrors `entry savings-funding clear`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "description": "Must be true to perform the change.",
+            "type": "boolean"
+          },
+          "entry_id": {
+            "description": "Entry ID.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "confirm",
+          "entry_id"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Clear savings funding",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "entry_savings_funding_set",
+      "title": "Mark expense as paid from savings",
+      "description": "Mark an expense entry as paid (fully, or amount) from a savings account; replaces any previous funding. Counts in total spend but not in budget expenses. Does not change the account balance: record the withdrawal movement too. Mirrors `entry savings-funding set`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "description": "Savings account (same currency as the entry). Account ID (digits) or active account name.",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "amount": {
+            "description": "Funded amount in major units; default the full entry amount.",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          },
+          "entry_id": {
+            "description": "Expense entry ID.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "note": {
+            "description": "Optional note.",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "entry_id"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Mark expense as paid from savings",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "entry_update",
       "title": "Update entry",
       "description": "Update fields of an existing entry and return the updated entry. Omitted fields stay unchanged; null clears category_id, bank_account_id or note; an empty label_ids array clears labels. amount requires currency. Mirrors `entry update`.",
@@ -379,11 +505,13 @@
           },
           "card_lookup": {
             "description": "Card selector by lookup text.",
+            "maxLength": 120,
             "minLength": 1,
             "type": "string"
           },
           "card_nickname": {
             "description": "Card selector by exact nickname.",
+            "maxLength": 120,
             "minLength": 1,
             "type": "string"
           },
@@ -421,6 +549,7 @@
           },
           "note": {
             "description": "New note, or null to clear.",
+            "maxLength": 4096,
             "type": [
               "string",
               "null"
@@ -465,6 +594,7 @@
         "properties": {
           "name": {
             "description": "Label name.",
+            "maxLength": 120,
             "minLength": 1,
             "type": "string"
           }
@@ -513,11 +643,13 @@
           },
           "card_lookup": {
             "description": "Filter by card lookup text.",
+            "maxLength": 120,
             "minLength": 1,
             "type": "string"
           },
           "card_nickname": {
             "description": "Filter by exact card nickname.",
+            "maxLength": 120,
             "minLength": 1,
             "type": "string"
           },
@@ -588,6 +720,37 @@
       }
     },
     {
+      "name": "report_budget",
+      "title": "Monthly budget report",
+      "description": "Monthly budget for one calendar month and currency: income - expenses - tax set-aside - to savings = free, with savings-funded expenses, withdrawals, tax payments, tax reserve status and per-account balances. Amounts are *_major strings. Mirrors `budget report`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "description": "Report currency (default: tax reserve currency, else settings default).",
+            "pattern": "^[A-Za-z]{3}$",
+            "type": "string"
+          },
+          "month": {
+            "description": "Calendar month (UTC) (YYYY-MM)",
+            "pattern": "^[0-9]{4}-[0-9]{2}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Monthly budget report",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "report_monthly",
       "title": "Monthly report",
       "description": "Earnings and spending report for one month. Mirrors `report monthly`. Amounts are major-unit strings (*_major). Includes cap status/history, orphan warnings, general_balance and linked_accounts, like the CLI.",
@@ -601,11 +764,13 @@
           },
           "card_lookup": {
             "description": "Filter by card lookup text.",
+            "maxLength": 120,
             "minLength": 1,
             "type": "string"
           },
           "card_nickname": {
             "description": "Filter by exact card nickname.",
+            "maxLength": 120,
             "minLength": 1,
             "type": "string"
           },
@@ -689,11 +854,13 @@
           },
           "card_lookup": {
             "description": "Filter by card lookup text.",
+            "maxLength": 120,
             "minLength": 1,
             "type": "string"
           },
           "card_nickname": {
             "description": "Filter by exact card nickname.",
+            "maxLength": 120,
             "minLength": 1,
             "type": "string"
           },
@@ -777,11 +944,13 @@
           },
           "card_lookup": {
             "description": "Filter by card lookup text.",
+            "maxLength": 120,
             "minLength": 1,
             "type": "string"
           },
           "card_nickname": {
             "description": "Filter by exact card nickname.",
+            "maxLength": 120,
             "minLength": 1,
             "type": "string"
           },
@@ -858,6 +1027,202 @@
       }
     },
     {
+      "name": "savings_account_add",
+      "title": "Add savings account",
+      "description": "Create a savings account. opening_balance and opening_date go together; only movements after the opening date count. Mirrors `savings account add`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "bank_account_id": {
+            "description": "Optional linked bank account ID.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "currency": {
+            "description": "ISO 4217 currency code of the account.",
+            "pattern": "^[A-Za-z]{3}$",
+            "type": "string"
+          },
+          "name": {
+            "description": "Account name, unique case-insensitively among active accounts.",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "opening_balance": {
+            "description": "Optional opening balance in major units (requires opening_date).",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          },
+          "opening_date": {
+            "description": "Opening balance date (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "name"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Add savings account",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "savings_account_archive",
+      "title": "Archive savings account",
+      "description": "Archive a savings account (movements are kept; no new movements accepted). Requires confirm: true. Mirrors `savings account archive`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "description": "Savings account. Account ID (digits) or active account name.",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "confirm": {
+            "description": "Must be true to perform the change.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "account",
+          "confirm"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Archive savings account",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "savings_account_list",
+      "title": "List savings accounts",
+      "description": "List savings accounts with derived balance (opening + deposits - withdrawals after the opening date) and last valuation. Mirrors `savings account list`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "description": "Balance date; a bare date means end of that UTC day. Default now (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          },
+          "include_archived": {
+            "description": "Include archived accounts. Default false.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "title": "List savings accounts",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "savings_account_show",
+      "title": "Show savings account",
+      "description": "Show one savings account with its derived balance and its active movements.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "description": "Savings account. Account ID (digits) or active account name.",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "as_of": {
+            "description": "Balance date; a bare date means end of that UTC day. Default now (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "account"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Show savings account",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "savings_account_update",
+      "title": "Update savings account",
+      "description": "Rename a savings account, change its bank-account link (null clears) or its opening balance (opening_balance + opening_date, both null clears). Currency is immutable. Mirrors `savings account rename|update`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "description": "Savings account. Account ID (digits) or active account name.",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "bank_account_id": {
+            "description": "New linked bank account ID, or null to clear.",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "New name.",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "opening_balance": {
+            "description": "New opening balance in major units, or null to clear (with opening_date null).",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "opening_date": {
+            "description": "New opening date (YYYY-MM-DD), or null",
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "account"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Update savings account",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "savings_entry_add",
       "title": "Add to savings",
       "description": "Add money directly into savings (independent_add event) and return the event. Mirrors `savings entry add`.",
@@ -886,6 +1251,13 @@
           },
           "note": {
             "description": "Optional note.",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "savings_account": {
+            "description": "Optional savings account; default: the account linked to the bank account, else 'Unassigned savings \u003cCUR\u003e'. Account ID (digits) or active account name.",
+            "maxLength": 120,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -901,6 +1273,256 @@
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "savings_movement_add",
+      "title": "Add savings movement",
+      "description": "Record a deposit, withdrawal or valuation on a savings account. Valuations never change the balance. source_ref is unique among active movements (CONFLICT on duplicates), so imports can be idempotent. Mirrors `savings movement add`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "description": "Savings account. Account ID (digits) or active account name.",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "amount": {
+            "description": "Amount in major units (valuation: account value, may be 0).",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          },
+          "currency": {
+            "description": "Optional; must equal the account currency.",
+            "pattern": "^[A-Za-z]{3}$",
+            "type": "string"
+          },
+          "date": {
+            "description": "Movement date (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          },
+          "general_account_id": {
+            "description": "Optional bank account on the other side of the transfer.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "note": {
+            "description": "Optional note.",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "origin": {
+            "description": "Deposit origin. Default transfer (counts as to-savings in the budget report).",
+            "enum": [
+              "transfer",
+              "external"
+            ],
+            "type": "string"
+          },
+          "source_ref": {
+            "description": "Optional external reference, e.g. bank:\u003cid\u003e.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": {
+            "description": "Movement type.",
+            "enum": [
+              "deposit",
+              "withdrawal",
+              "valuation"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "amount",
+          "date",
+          "type"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Add savings movement",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "savings_movement_delete",
+      "title": "Delete savings movement",
+      "description": "Soft-delete a savings movement (kept for audit). Requires confirm: true. Mirrors `savings movement delete`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "description": "Must be true to perform the change.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "Movement ID.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "confirm",
+          "id"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Delete savings movement",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "savings_movement_list",
+      "title": "List savings movements",
+      "description": "List savings movements ordered by date then ID. Mirrors `savings movement list`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "description": "Filter by savings account. Account ID (digits) or active account name.",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "from": {
+            "description": "Inclusive start date (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          },
+          "include_deleted": {
+            "description": "Include soft-deleted movements. Default false.",
+            "type": "boolean"
+          },
+          "source_ref": {
+            "description": "Filter by exact source reference.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "to": {
+            "description": "Inclusive end date; a bare date covers the whole day (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": {
+            "description": "Filter by movement type.",
+            "enum": [
+              "deposit",
+              "withdrawal",
+              "valuation"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "title": "List savings movements",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "savings_movement_update",
+      "title": "Edit savings movement",
+      "description": "Edit a savings movement in place; previous values are kept in the audit trail. Omitted fields stay unchanged; null clears note, source_ref or general_account_id. Requires confirm: true. Mirrors `savings movement update`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "description": "Move to this account (same currency). Account ID (digits) or active account name.",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "amount": {
+            "description": "New amount in major units.",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          },
+          "confirm": {
+            "description": "Must be true to perform the change.",
+            "type": "boolean"
+          },
+          "date": {
+            "description": "New movement date (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          },
+          "general_account_id": {
+            "description": "New other-side bank account ID, or null to clear.",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Movement ID.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "note": {
+            "description": "New note, or null to clear.",
+            "maxLength": 4096,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origin": {
+            "description": "New deposit origin.",
+            "enum": [
+              "transfer",
+              "external"
+            ],
+            "type": "string"
+          },
+          "source_ref": {
+            "description": "New source reference, or null to clear.",
+            "maxLength": 256,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "description": "New movement type.",
+            "enum": [
+              "deposit",
+              "withdrawal",
+              "valuation"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirm",
+          "id"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Edit savings movement",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
         "openWorldHint": false
       }
     },
@@ -970,6 +1592,13 @@
           },
           "note": {
             "description": "Optional note.",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "savings_account": {
+            "description": "Optional savings account; default: the account linked to the destination bank account, else 'Unassigned savings \u003cCUR\u003e'. Account ID (digits) or active account name.",
+            "maxLength": 120,
+            "minLength": 1,
             "type": "string"
           },
           "source_account_id": {
@@ -990,6 +1619,243 @@
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "tax_payment_add",
+      "title": "Add tax reserve payment",
+      "description": "Record a manual tax reserve payment, or a refund/credit with refund: true (adds back). Mirrors `tax-reserve payment add`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Positive amount in major units.",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          },
+          "currency": {
+            "description": "Optional; must equal the reserve currency.",
+            "pattern": "^[A-Za-z]{3}$",
+            "type": "string"
+          },
+          "date": {
+            "description": "Payment date (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          },
+          "note": {
+            "description": "Optional note.",
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "refund": {
+            "description": "Record a refund/credit. Default false.",
+            "type": "boolean"
+          },
+          "source_ref": {
+            "description": "Optional external reference, unique among active payments.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "date"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Add tax reserve payment",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "tax_payment_delete",
+      "title": "Delete tax reserve payment",
+      "description": "Soft-delete a manual tax reserve payment. Requires confirm: true. Mirrors `tax-reserve payment delete`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "description": "Must be true to perform the change.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "Payment ID.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "confirm",
+          "id"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Delete tax reserve payment",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "tax_payment_list",
+      "title": "List tax reserve payments",
+      "description": "List manual tax reserve payment records. Mirrors `tax-reserve payment list`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "description": "Inclusive start date (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          },
+          "include_deleted": {
+            "description": "Include soft-deleted payments. Default false.",
+            "type": "boolean"
+          },
+          "to": {
+            "description": "Inclusive end date (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "title": "List tax reserve payments",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "tax_reserve_config_set",
+      "title": "Configure tax reserve",
+      "description": "Create or update the tax reserve configuration; only given fields change, null clears optional fields. First call needs monthly_set_aside and start_month. Mirrors `tax-reserve config set`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "category_id": {
+            "description": "Category whose entries are tax payments (income = refund), or null.",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "currency": {
+            "description": "Reserve currency (default: settings default currency).",
+            "pattern": "^[A-Za-z]{3}$",
+            "type": "string"
+          },
+          "due_dates": {
+            "description": "Payment due dates as MM-DD; [] clears.",
+            "items": {
+              "pattern": "^[0-9]{2}-[0-9]{2}$",
+              "type": "string"
+            },
+            "maxItems": 24,
+            "type": "array"
+          },
+          "label_id": {
+            "description": "Label an entry must also carry to count as a tax payment, or null.",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "monthly_set_aside": {
+            "description": "Amount set aside each calendar month, major units.",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          },
+          "next_payment_estimate": {
+            "description": "Projected next payment in major units, or null to use the last payment.",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "opening_balance": {
+            "description": "Reserve balance on opening_date, or null to clear (with opening_date null).",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "opening_date": {
+            "description": "Opening date; replaces earlier set-asides and payments (YYYY-MM-DD), or null",
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "start_month": {
+            "description": "First month with a set-aside (YYYY-MM)",
+            "pattern": "^[0-9]{4}-[0-9]{2}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Configure tax reserve",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "tax_reserve_config_show",
+      "title": "Tax reserve configuration",
+      "description": "Show the tax reserve configuration. Mirrors `tax-reserve config show`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Tax reserve configuration",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "tax_reserve_show",
+      "title": "Tax reserve status",
+      "description": "Tax reserve balance (opening + monthly set-aside - payments + refunds), projected next payment, next due date and TAX_RESERVE_SHORTFALL warning. Mirrors `tax-reserve show`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "description": "Status date; a bare date means end of that UTC day. Default now (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Tax reserve status",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
         "openWorldHint": false
       }
     }

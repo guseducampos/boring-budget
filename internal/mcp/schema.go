@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"boring-budget/internal/domain"
 )
 
 // Schema is a JSON Schema document (draft 2020-12 subset). It marshals as-is
@@ -340,4 +342,23 @@ func dateSchema(description string) Schema {
 
 func monthSchema(description string) Schema {
 	return Schema{"type": "string", "pattern": monthPattern, "description": description + " (YYYY-MM)"}
+}
+
+// Free-text limits: notes are capped at noteMaxLength; names follow the
+// domain name limits (domain.CategoryNameMaxLength).
+const (
+	noteMaxLength = 4096
+	nameMaxLength = domain.CategoryNameMaxLength
+)
+
+func noteSchema(description string) Schema {
+	return Schema{"type": "string", "maxLength": noteMaxLength, "description": description}
+}
+
+func nullableNoteSchema(description string) Schema {
+	return Schema{"type": []string{"string", "null"}, "maxLength": noteMaxLength, "description": description}
+}
+
+func nameSchema(description string) Schema {
+	return Schema{"type": "string", "minLength": 1, "maxLength": nameMaxLength, "description": description}
 }

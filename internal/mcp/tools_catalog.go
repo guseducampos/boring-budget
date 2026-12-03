@@ -24,7 +24,7 @@ func registerCatalogTools(r *Registry) {
 			Title:       "Add category",
 			Description: "Create a category and return it. Names are unique case-insensitively (CONFLICT otherwise). Mirrors `category add`.",
 			InputSchema: objectSchema(map[string]Schema{
-				"name": Schema{"type": "string", "minLength": 1, "maxLength": domain.CategoryNameMaxLength, "description": "Category name."},
+				"name": nameSchema("Category name."),
 			}, "name"),
 			Annotations: additiveWrite(false),
 			Handler:     typed(categoryAdd),
@@ -42,7 +42,7 @@ func registerCatalogTools(r *Registry) {
 			Title:       "Add label",
 			Description: "Create a label and return it. Names are unique case-insensitively (CONFLICT otherwise). Mirrors `label add`.",
 			InputSchema: objectSchema(map[string]Schema{
-				"name": nonEmptyStringSchema("Label name."),
+				"name": nameSchema("Label name."),
 			}, "name"),
 			Annotations: additiveWrite(false),
 			Handler:     typed(labelAdd),
