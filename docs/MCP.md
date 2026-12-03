@@ -122,6 +122,11 @@ Input conventions:
 - Savings `account` arguments take an account ID (digits) or an active account name, like the CLI
   `--account` flag. `savings_transfer_add` / `savings_entry_add` accept `savings_account` (CLI
   `--savings-account`) and otherwise pick the account exactly like the CLI.
+- `entry_savings_funding_set` overwrites any existing funding on that entry (the previous one is
+  soft-deleted and kept in the audit trail).
+- `tax_reserve_config_set`: changing `currency` on an existing reserve requires restating
+  `monthly_set_aside` and, when set, `opening_balance`/`opening_date` and `next_payment_estimate`
+  (new values or `null`).
 - Importers: look up `savings_movement_list` with `source_ref` and `include_deleted: true` before
   adding, so a movement the user deleted is not imported again.
 - `savings_account_update`, `savings_movement_update` and `tax_reserve_config_set` follow the same
