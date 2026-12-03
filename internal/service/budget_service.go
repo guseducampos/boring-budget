@@ -292,35 +292,20 @@ func (s *BudgetService) SetOwnTransferLabel(ctx context.Context, labelID *int64)
 	return s.repo.SaveBudgetSettings(ctx, current)
 }
 
-type BudgetAccountLine struct {
-	Account domain.SavingsAccount        `json:"account"`
-	Balance domain.SavingsAccountBalance `json:"balance"`
-}
-
-type BudgetMonthlyReport struct {
-	MonthKey     string
-	CurrencyCode string
-	FromUTC      string
-	ToUTC        string
-	Summary      domain.BudgetMonthSummary
-	TaxReserve   *domain.TaxReserveStatus
-	Accounts     []BudgetAccountLine
-}
-
 // MonthlyReport builds the budget report for a calendar month (UTC). Balances
 // (tax reserve and savings accounts) are as of the last instant of the month.
-func (s *BudgetService) MonthlyReport(ctx context.Context, monthKey, currencyCode string) (BudgetMonthlyReport, []domain.Warning, error) {
+func (s *BudgetService) MonthlyReport(ctx context.Context, monthKey, currencyCode string) (domain.BudgetMonthlyReport, []domain.Warning, error) {
 	month, err := domain.NormalizeMonthKey(monthKey)
 	if err != nil {
-		return BudgetMonthlyReport{}, nil, err
+		return domain.BudgetMonthlyReport{}, nil, err
 	}
 	startRaw, nextRaw, err := domain.MonthRangeUTC(month)
 	if err != nil {
-		return BudgetMonthlyReport{}, nil, err
+		return domain.BudgetMonthlyReport{}, nil, err
 	}
 	nextStart, err := time.Parse(time.RFC3339Nano, nextRaw)
 	if err != nil {
-		return BudgetMonthlyReport{}, nil, err
+		return domain.BudgetMonthlyReport{}, nil, err
 	}
 	monthEnd := nextStart.Add(-time.Nanosecond)
 	endRaw := monthEnd.Format(time.RFC3339Nano)
@@ -331,39 +316,39 @@ func (s *BudgetService) MonthlyReport(ctx context.Context, monthKey, currencyCod
 	case err == nil:
 		taxSettings = &settings
 	case !errors.Is(err, domain.ErrTaxReserveNotConfigured):
-		return BudgetMonthlyReport{}, nil, err
+		return domain.BudgetMonthlyReport{}, nil, err
 	}
 
 	currency := ""
 	if strings.TrimSpace(currencyCode) != "" {
 		currency, err = domain.NormalizeCurrencyCode(currencyCode)
 		if err != nil {
-			return BudgetMonthlyReport{}, nil, err
+			return domain.BudgetMonthlyReport{}, nil, err
 		}
 	} else if taxSettings != nil {
 		currency = taxSettings.CurrencyCode
 	} else {
 		currency, err = s.defaultCurrency(ctx)
 		if err != nil {
-			return BudgetMonthlyReport{}, nil, err
+			return domain.BudgetMonthlyReport{}, nil, err
 		}
 	}
 
 	budgetSettings, err := s.repo.GetBudgetSettings(ctx)
 	if err != nil {
-		return BudgetMonthlyReport{}, nil, err
+		return domain.BudgetMonthlyReport{}, nil, err
 	}
 	entries, err := s.entries.List(ctx, domain.EntryListFilter{DateFromUTC: startRaw, DateToUTC: endRaw})
 	if err != nil {
-		return BudgetMonthlyReport{}, nil, err
+		return domain.BudgetMonthlyReport{}, nil, err
 	}
 	fundings, err := s.savings.ListEntryFundings(ctx)
 	if err != nil {
-		return BudgetMonthlyReport{}, nil, err
+		return domain.BudgetMonthlyReport{}, nil, err
 	}
 	allMovements, err := s.savings.ListMovements(ctx, domain.SavingsMovementListFilter{})
 	if err != nil {
-		return BudgetMonthlyReport{}, nil, err
+		return domain.BudgetMonthlyReport{}, nil, err
 	}
 	monthMovements := []domain.SavingsMovement{}
 	for _, movement := range allMovements {
@@ -376,7 +361,7 @@ func (s *BudgetService) MonthlyReport(ctx context.Context, monthKey, currencyCod
 	if taxSettings != nil && taxSettings.CurrencyCode == currency {
 		manual, err := s.repo.ListTaxPayments(ctx, startRaw, endRaw, false)
 		if err != nil {
-			return BudgetMonthlyReport{}, nil, err
+			return domain.BudgetMonthlyReport{}, nil, err
 		}
 		manualItems = domain.TaxPaymentItemsFromManual(manual, currency)
 	}
@@ -393,19 +378,19 @@ func (s *BudgetService) MonthlyReport(ctx context.Context, monthKey, currencyCod
 	})
 	warnings := append([]domain.Warning{}, summary.Warnings...)
 
-	report := BudgetMonthlyReport{
+	report := domain.BudgetMonthlyReport{
 		MonthKey:     month,
 		CurrencyCode: currency,
 		FromUTC:      startRaw,
 		ToUTC:        endRaw,
 		Summary:      summary,
-		Accounts:     []BudgetAccountLine{},
+		Accounts:     []domain.SavingsAccountBalanceLine{},
 	}
 
 	if taxSettings != nil && taxSettings.CurrencyCode == currency {
 		status, taxWarnings, err := s.taxReserveStatus(ctx, *taxSettings, monthEnd)
 		if err != nil {
-			return BudgetMonthlyReport{}, nil, err
+			return domain.BudgetMonthlyReport{}, nil, err
 		}
 		report.TaxReserve = &status
 		warnings = append(warnings, taxWarnings...)
@@ -413,7 +398,7 @@ func (s *BudgetService) MonthlyReport(ctx context.Context, monthKey, currencyCod
 
 	accounts, err := s.savings.ListAccounts(ctx, false)
 	if err != nil {
-		return BudgetMonthlyReport{}, nil, err
+		return domain.BudgetMonthlyReport{}, nil, err
 	}
 	byAccount := map[int64][]domain.SavingsMovement{}
 	for _, movement := range allMovements {
@@ -425,9 +410,9 @@ func (s *BudgetService) MonthlyReport(ctx context.Context, monthKey, currencyCod
 		}
 		balance, err := domain.ComputeSavingsAccountBalance(account, byAccount[account.ID], monthEnd)
 		if err != nil {
-			return BudgetMonthlyReport{}, nil, err
+			return domain.BudgetMonthlyReport{}, nil, err
 		}
-		report.Accounts = append(report.Accounts, BudgetAccountLine{Account: account, Balance: balance})
+		report.Accounts = append(report.Accounts, domain.SavingsAccountBalanceLine{Account: account, Balance: balance})
 	}
 
 	return report, warnings, nil

@@ -11,11 +11,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-type savingsAccountListItem struct {
-	domain.SavingsAccount
-	Balance domain.SavingsAccountBalance `json:"balance"`
-}
-
 func newSavingsAccountService(opts *RootOptions) (*service.SavingsAccountService, error) {
 	if err := requireDB(opts); err != nil {
 		return nil, err
@@ -101,11 +96,7 @@ func newSavingsAccountListCmd(opts *RootOptions) *cobra.Command {
 			if err != nil {
 				return printBudgetError(cmd, format, err)
 			}
-			items := make([]savingsAccountListItem, 0, len(views))
-			for _, view := range views {
-				items = append(items, savingsAccountListItem{SavingsAccount: view.Account, Balance: view.Balance})
-			}
-			data := map[string]any{"accounts": items}
+			data := map[string]any{"accounts": views}
 			if !asOf.IsZero() {
 				data["as_of_utc"] = asOf.Format(time.RFC3339Nano)
 			}

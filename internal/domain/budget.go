@@ -9,6 +9,24 @@ const (
 	WarningCodeOtherCurrencyIgnored  = "OTHER_CURRENCY_IGNORED"
 )
 
+// SavingsAccountBalanceLine pairs an account with its derived balance.
+type SavingsAccountBalanceLine struct {
+	Account SavingsAccount        `json:"account"`
+	Balance SavingsAccountBalance `json:"balance"`
+}
+
+// BudgetMonthlyReport is the full monthly budget result (service output,
+// shared by the CLI and MCP payload builders).
+type BudgetMonthlyReport struct {
+	MonthKey     string
+	CurrencyCode string
+	FromUTC      string
+	ToUTC        string
+	Summary      BudgetMonthSummary
+	TaxReserve   *TaxReserveStatus
+	Accounts     []SavingsAccountBalanceLine
+}
+
 type BudgetSettings struct {
 	OwnTransferLabelID *int64 `json:"own_transfer_label_id"`
 	UpdatedAtUTC       string `json:"updated_at_utc,omitempty"`

@@ -36,11 +36,6 @@ type SavingsAccountService struct {
 	now  func() time.Time
 }
 
-type SavingsAccountView struct {
-	Account domain.SavingsAccount        `json:"account"`
-	Balance domain.SavingsAccountBalance `json:"balance"`
-}
-
 type SavingsAccountAddRequest struct {
 	Name                string
 	CurrencyCode        string
@@ -150,7 +145,7 @@ func (s *SavingsAccountService) ArchiveAccount(ctx context.Context, id int64) (d
 }
 
 // ListAccounts returns accounts with balances as of asOf (zero = now).
-func (s *SavingsAccountService) ListAccounts(ctx context.Context, includeArchived bool, asOfUTC time.Time) ([]SavingsAccountView, error) {
+func (s *SavingsAccountService) ListAccounts(ctx context.Context, includeArchived bool, asOfUTC time.Time) ([]domain.SavingsAccountListItem, error) {
 	if asOfUTC.IsZero() {
 		asOfUTC = s.now().UTC()
 	}
@@ -166,13 +161,13 @@ func (s *SavingsAccountService) ListAccounts(ctx context.Context, includeArchive
 	for _, movement := range movements {
 		byAccount[movement.AccountID] = append(byAccount[movement.AccountID], movement)
 	}
-	views := make([]SavingsAccountView, 0, len(accounts))
+	views := make([]domain.SavingsAccountListItem, 0, len(accounts))
 	for _, account := range accounts {
 		balance, err := domain.ComputeSavingsAccountBalance(account, byAccount[account.ID], asOfUTC)
 		if err != nil {
 			return nil, err
 		}
-		views = append(views, SavingsAccountView{Account: account, Balance: balance})
+		views = append(views, domain.SavingsAccountListItem{SavingsAccount: account, Balance: balance})
 	}
 	return views, nil
 }

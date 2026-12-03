@@ -20,6 +20,9 @@ const (
 	UnassignedSavingsAccountNamePrefix = "Unassigned savings "
 
 	openingDateLayout = "2006-01-02"
+
+	// SavingsAccountNameMaxLength matches the category name limit.
+	SavingsAccountNameMaxLength = CategoryNameMaxLength
 )
 
 var (
@@ -150,6 +153,13 @@ type SavingsAccountBalance struct {
 
 // EntrySavingsFunding marks an expense entry as (partly) paid from a savings
 // account. AmountMinor nil means the full entry amount.
+// SavingsAccountListItem is the list/show contract shape: the account fields
+// plus its derived balance.
+type SavingsAccountListItem struct {
+	SavingsAccount
+	Balance SavingsAccountBalance `json:"balance"`
+}
+
 type EntrySavingsFunding struct {
 	EntryID      int64   `json:"entry_id"`
 	AccountID    int64   `json:"account_id"`
@@ -167,7 +177,7 @@ type EntrySavingsFundingSetInput struct {
 
 func NormalizeSavingsAccountName(name string) (string, error) {
 	trimmed := strings.TrimSpace(name)
-	if trimmed == "" || len(trimmed) > 120 {
+	if trimmed == "" || len([]rune(trimmed)) > SavingsAccountNameMaxLength {
 		return "", ErrInvalidSavingsAccountName
 	}
 	return trimmed, nil
