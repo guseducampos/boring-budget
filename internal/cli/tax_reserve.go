@@ -109,11 +109,11 @@ func newTaxReserveConfigSetCmd(opts *RootOptions) *cobra.Command {
 			if clearEstimate {
 				input.SetEstimate = true
 			}
-			settings, err := svc.ConfigureTaxReserve(cmd.Context(), input)
+			settings, warnings, err := svc.ConfigureTaxReserve(cmd.Context(), input)
 			if err != nil {
 				return printBudgetError(cmd, format, err)
 			}
-			return output.Print(cmd.OutOrStdout(), format, output.NewSuccessEnvelope(map[string]any{"tax_reserve": settings}, nil))
+			return output.Print(cmd.OutOrStdout(), format, output.NewSuccessEnvelope(map[string]any{"tax_reserve": settings}, toWarningPayloads(warnings)))
 		},
 	}
 	cmd.Flags().StringVar(&currency, "currency", "", "Reserve currency (default: settings default currency)")

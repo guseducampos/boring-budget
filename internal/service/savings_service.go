@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -22,6 +23,10 @@ type SavingsEventRepository interface {
 type SavingsBalanceLinkReader interface {
 	ListBalanceLinks(ctx context.Context) ([]domain.BalanceAccountLink, error)
 }
+
+// ErrSavingsAccountResolverRequired is returned when a legacy savings event has
+// no explicit savings account and the service was built without a resolver.
+var ErrSavingsAccountResolverRequired = errors.New("savings service: no savings account given and no account resolver configured")
 
 // SavingsAccountResolver resolves the savings account a legacy savings event
 // (transfer add / entry add) is recorded on.
@@ -435,7 +440,7 @@ func (s *SavingsService) resolveSavingsAccountID(ctx context.Context, explicit *
 		if explicit != nil {
 			return *explicit, nil
 		}
-		return 0, nil
+		return 0, ErrSavingsAccountResolverRequired
 	}
 	if explicit != nil {
 		account, err := s.accounts.GetAccount(ctx, *explicit)

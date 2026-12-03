@@ -14,7 +14,8 @@ const (
 	TaxProjectionSourceEstimate    = "estimate"
 	TaxProjectionSourceLastPayment = "last_payment"
 
-	WarningCodeTaxReserveShortfall = "TAX_RESERVE_SHORTFALL"
+	WarningCodeTaxReserveShortfall       = "TAX_RESERVE_SHORTFALL"
+	WarningCodeTaxReserveCurrencyChanged = "TAX_RESERVE_CURRENCY_CHANGED"
 )
 
 var (

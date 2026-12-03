@@ -109,3 +109,21 @@ func TestSavingsMovementNormalization(t *testing.T) {
 		t.Fatalf("expected UTC date 2026-03-02, got %q %v", date, err)
 	}
 }
+
+func TestTimestampInRangeComparesInstants(t *testing.T) {
+	t.Parallel()
+
+	// Lexically "...10:00:00.5Z" < "...10:00:00Z" ('.' < 'Z'), but it is later in time.
+	in, err := TimestampInRange("2026-03-31T10:00:00.5Z", "2026-03-31T10:00:00Z", "")
+	if err != nil || !in {
+		t.Fatalf("fractional second after the bound should be in range: %v %v", in, err)
+	}
+	in, err = TimestampInRange("2026-04-01T00:00:00Z", "", "2026-03-31T23:59:59.999999999Z")
+	if err != nil || in {
+		t.Fatalf("next month should be out of range: %v %v", in, err)
+	}
+	in, err = TimestampInRange("2026-03-31T23:30:00-01:00", "", "2026-03-31T23:59:59.999999999Z")
+	if err != nil || in {
+		t.Fatalf("offset timestamps compare as instants: %v %v", in, err)
+	}
+}

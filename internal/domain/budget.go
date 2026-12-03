@@ -94,6 +94,10 @@ func IsOwnTransferEntry(entry Entry, settings BudgetSettings) bool {
 //     monthly set-aside;
 //   - tax refunds (income in the tax category) never count as income;
 //   - own transfers are neither income nor expense.
+//
+// An entry that is both a tax-reserve payment and labeled as an own transfer
+// is treated as a tax-reserve payment, matching the reserve balance (which
+// does not look at the own-transfer label).
 func ComputeBudgetMonth(input BudgetMonthInput) BudgetMonthSummary {
 	summary := BudgetMonthSummary{
 		MonthKey:     input.MonthKey,
@@ -116,20 +120,20 @@ func ComputeBudgetMonth(input BudgetMonthInput) BudgetMonthSummary {
 			summary.OtherCurrencyEntryCount++
 			continue
 		}
+		if hasTax && IsTaxPaymentEntry(entry, taxSettings) {
+			if entry.Type == EntryTypeIncome {
+				summary.TaxPaymentsMinor -= entry.AmountMinor
+			} else {
+				summary.TaxPaymentsMinor += entry.AmountMinor
+			}
+			continue
+		}
 		if IsOwnTransferEntry(entry, input.BudgetSettings) {
 			summary.OwnTransferCount++
 			if entry.Type == EntryTypeIncome {
 				summary.OwnTransferIncomeMinor += entry.AmountMinor
 			} else {
 				summary.OwnTransferExpenseMinor += entry.AmountMinor
-			}
-			continue
-		}
-		if hasTax && IsTaxPaymentEntry(entry, taxSettings) {
-			if entry.Type == EntryTypeIncome {
-				summary.TaxPaymentsMinor -= entry.AmountMinor
-			} else {
-				summary.TaxPaymentsMinor += entry.AmountMinor
 			}
 			continue
 		}

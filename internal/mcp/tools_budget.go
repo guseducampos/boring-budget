@@ -859,11 +859,11 @@ func taxReserveConfigSet(ctx context.Context, env *Env, args taxReserveConfigSet
 			input.EstimateMinor = &amount
 		}
 	}
-	settings, err := svc.ConfigureTaxReserve(ctx, input)
+	settings, warnings, err := svc.ConfigureTaxReserve(ctx, input)
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Data: map[string]any{"tax_reserve": settings}}, nil
+	return Result{Data: map[string]any{"tax_reserve": settings}, Warnings: toWarnings(warnings)}, nil
 }
 
 type taxPaymentAddArgs struct {

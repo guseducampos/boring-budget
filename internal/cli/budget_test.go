@@ -348,6 +348,14 @@ func TestTaxReserveCommands(t *testing.T) {
 		t.Fatalf("expected shortfall warning: %v", show)
 	}
 
+	changed := taxJSON(t, db, "config", "set", "--currency", "USD")
+	mustOK(t, changed)
+	changeWarnings := mustAnySlice(t, changed["warnings"])
+	if len(changeWarnings) != 1 || mustMap(t, changeWarnings[0])["code"] != "TAX_RESERVE_CURRENCY_CHANGED" {
+		t.Fatalf("expected currency change warning: %v", changed)
+	}
+	mustOK(t, taxJSON(t, db, "config", "set", "--currency", "EUR"))
+
 	mustOK(t, taxJSON(t, db, "config", "set", "--clear-estimate"))
 	status = mustMap(t, mustOK(t, taxJSON(t, db, "show", "--as-of", "2026-03-31"))["status"])
 	if status["projection_source"] != "last_payment" || status["shortfall"] != false {

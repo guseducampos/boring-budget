@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -502,7 +503,7 @@ func (r *EntryRepo) writeQueries(ctx context.Context, operation string) (*sql.Tx
 func (r *EntryRepo) getActiveByID(ctx context.Context, id int64) (domain.Entry, error) {
 	row, err := r.queries.GetActiveEntryByID(ctx, id)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return domain.Entry{}, domain.ErrEntryNotFound
 		}
 		return domain.Entry{}, fmt.Errorf("get active entry by id: %w", err)
@@ -529,7 +530,7 @@ func (r *EntryRepo) getActiveByID(ctx context.Context, id int64) (domain.Entry, 
 	case err == nil:
 		funding := mapSQLCEntrySavingsFundingToDomain(fundingRow)
 		entry.FundedBySavings = &funding
-	case err != sql.ErrNoRows:
+	case !errors.Is(err, sql.ErrNoRows):
 		return domain.Entry{}, fmt.Errorf("get savings funding for entry %d: %w", id, err)
 	}
 

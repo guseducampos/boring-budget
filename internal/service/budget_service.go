@@ -94,43 +94,44 @@ func (s *BudgetService) GetTaxReserveSettings(ctx context.Context) (domain.TaxRe
 	return s.repo.GetTaxReserveSettings(ctx)
 }
 
-func (s *BudgetService) ConfigureTaxReserve(ctx context.Context, input TaxReserveConfigInput) (domain.TaxReserveSettings, error) {
+func (s *BudgetService) ConfigureTaxReserve(ctx context.Context, input TaxReserveConfigInput) (domain.TaxReserveSettings, []domain.Warning, error) {
 	current, err := s.repo.GetTaxReserveSettings(ctx)
 	isNew := false
 	if err != nil {
 		if !errors.Is(err, domain.ErrTaxReserveNotConfigured) {
-			return domain.TaxReserveSettings{}, err
+			return domain.TaxReserveSettings{}, nil, err
 		}
 		isNew = true
 		current = domain.TaxReserveSettings{DueDates: []string{}}
 		if input.MonthlySetAsideMinor == nil || input.StartMonth == nil {
-			return domain.TaxReserveSettings{}, domain.ErrTaxReserveRequiresSetAside
+			return domain.TaxReserveSettings{}, nil, domain.ErrTaxReserveRequiresSetAside
 		}
 	}
 
+	previousCurrency := current.CurrencyCode
 	if input.CurrencyCode != nil {
 		currency, err := domain.NormalizeCurrencyCode(*input.CurrencyCode)
 		if err != nil {
-			return domain.TaxReserveSettings{}, err
+			return domain.TaxReserveSettings{}, nil, err
 		}
 		current.CurrencyCode = currency
 	} else if isNew {
 		currency, err := s.defaultCurrency(ctx)
 		if err != nil {
-			return domain.TaxReserveSettings{}, err
+			return domain.TaxReserveSettings{}, nil, err
 		}
 		current.CurrencyCode = currency
 	}
 	if input.MonthlySetAsideMinor != nil {
 		if *input.MonthlySetAsideMinor < 0 {
-			return domain.TaxReserveSettings{}, domain.ErrInvalidTaxSetAside
+			return domain.TaxReserveSettings{}, nil, domain.ErrInvalidTaxSetAside
 		}
 		current.MonthlySetAsideMinor = *input.MonthlySetAsideMinor
 	}
 	if input.StartMonth != nil {
 		month, err := domain.NormalizeMonthKey(*input.StartMonth)
 		if err != nil {
-			return domain.TaxReserveSettings{}, err
+			return domain.TaxReserveSettings{}, nil, err
 		}
 		current.StartMonth = month
 	}
@@ -145,11 +146,11 @@ func (s *BudgetService) ConfigureTaxReserve(ctx context.Context, input TaxReserv
 			current.OpeningBalanceMinor = nil
 			current.OpeningDate = nil
 		case input.OpeningBalanceMinor == nil || !hasDate:
-			return domain.TaxReserveSettings{}, domain.ErrOpeningBalanceIncomplete
+			return domain.TaxReserveSettings{}, nil, domain.ErrOpeningBalanceIncomplete
 		default:
 			date, err := domain.NormalizeOpeningDate(rawDate)
 			if err != nil {
-				return domain.TaxReserveSettings{}, err
+				return domain.TaxReserveSettings{}, nil, err
 			}
 			balance := *input.OpeningBalanceMinor
 			current.OpeningBalanceMinor = &balance
@@ -158,30 +159,77 @@ func (s *BudgetService) ConfigureTaxReserve(ctx context.Context, input TaxReserv
 	}
 	if input.SetCategory {
 		if input.CategoryID != nil && *input.CategoryID <= 0 {
-			return domain.TaxReserveSettings{}, domain.ErrInvalidCategoryID
+			return domain.TaxReserveSettings{}, nil, domain.ErrInvalidCategoryID
 		}
 		current.PaymentCategoryID = input.CategoryID
 	}
 	if input.SetLabel {
 		if input.LabelID != nil && *input.LabelID <= 0 {
-			return domain.TaxReserveSettings{}, domain.ErrInvalidLabelID
+			return domain.TaxReserveSettings{}, nil, domain.ErrInvalidLabelID
 		}
 		current.PaymentLabelID = input.LabelID
 	}
 	if input.DueDates != nil {
 		dueDates, err := domain.NormalizeDueDates(*input.DueDates)
 		if err != nil {
-			return domain.TaxReserveSettings{}, err
+			return domain.TaxReserveSettings{}, nil, err
 		}
 		current.DueDates = dueDates
 	}
 	if input.SetEstimate {
 		if input.EstimateMinor != nil && *input.EstimateMinor <= 0 {
-			return domain.TaxReserveSettings{}, domain.ErrInvalidTaxPaymentEstimate
+			return domain.TaxReserveSettings{}, nil, domain.ErrInvalidTaxPaymentEstimate
 		}
 		current.NextPaymentEstimateMinor = input.EstimateMinor
 	}
-	return s.repo.SaveTaxReserveSettings(ctx, current)
+	warnings := []domain.Warning{}
+	if !isNew && previousCurrency != current.CurrencyCode {
+		warning, ok, err := s.currencyChangeWarning(ctx, current, previousCurrency)
+		if err != nil {
+			return domain.TaxReserveSettings{}, nil, err
+		}
+		if ok {
+			warnings = append(warnings, warning)
+		}
+	}
+	saved, err := s.repo.SaveTaxReserveSettings(ctx, current)
+	if err != nil {
+		return domain.TaxReserveSettings{}, nil, err
+	}
+	return saved, warnings, nil
+}
+
+// currencyChangeWarning reports payments recorded in the previous reserve
+// currency: after the change they no longer count toward the reserve.
+func (s *BudgetService) currencyChangeWarning(ctx context.Context, settings domain.TaxReserveSettings, previousCurrency string) (domain.Warning, bool, error) {
+	manual, err := s.repo.ListTaxPayments(ctx, "", "", false)
+	if err != nil {
+		return domain.Warning{}, false, err
+	}
+	manualCount := len(domain.TaxPaymentItemsFromManual(manual, previousCurrency))
+	entryCount := 0
+	if settings.PaymentCategoryID != nil {
+		entries, err := s.entries.List(ctx, domain.EntryListFilter{CategoryID: settings.PaymentCategoryID})
+		if err != nil {
+			return domain.Warning{}, false, err
+		}
+		old := settings
+		old.CurrencyCode = previousCurrency
+		entryCount = len(domain.TaxPaymentItemsFromEntries(entries, old))
+	}
+	if manualCount == 0 && entryCount == 0 {
+		return domain.Warning{}, false, nil
+	}
+	return domain.Warning{
+		Code:    domain.WarningCodeTaxReserveCurrencyChanged,
+		Message: "tax reserve currency changed; payments recorded in the previous currency no longer count toward the reserve",
+		Details: map[string]any{
+			"previous_currency_code": previousCurrency,
+			"currency_code":          settings.CurrencyCode,
+			"manual_payment_count":   manualCount,
+			"entry_payment_count":    entryCount,
+		},
+	}, true, nil
 }
 
 // AddTaxPayment records a manual payment (refund=false) or refund/credit
@@ -225,7 +273,27 @@ func (s *BudgetService) ListTaxPayments(ctx context.Context, fromUTC, toUTC stri
 	if err := domain.ValidateDateRange(fromUTC, toUTC); err != nil {
 		return nil, err
 	}
-	return s.repo.ListTaxPayments(ctx, fromUTC, toUTC, includeDeleted)
+	return s.listTaxPaymentsInRange(ctx, fromUTC, toUTC, includeDeleted)
+}
+
+// listTaxPaymentsInRange filters on parsed instants (see
+// domain.TimestampInRange) instead of SQL string comparison.
+func (s *BudgetService) listTaxPaymentsInRange(ctx context.Context, fromUTC, toUTC string, includeDeleted bool) ([]domain.TaxReservePayment, error) {
+	payments, err := s.repo.ListTaxPayments(ctx, "", "", includeDeleted)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.TaxReservePayment, 0, len(payments))
+	for _, payment := range payments {
+		inRange, err := domain.TimestampInRange(payment.PaymentDateUTC, fromUTC, toUTC)
+		if err != nil {
+			return nil, err
+		}
+		if inRange {
+			out = append(out, payment)
+		}
+	}
+	return out, nil
 }
 
 func (s *BudgetService) DeleteTaxPayment(ctx context.Context, id int64) (domain.TaxReservePayment, error) {
@@ -352,14 +420,18 @@ func (s *BudgetService) MonthlyReport(ctx context.Context, monthKey, currencyCod
 	}
 	monthMovements := []domain.SavingsMovement{}
 	for _, movement := range allMovements {
-		if movement.MovementDateUTC >= startRaw && movement.MovementDateUTC <= endRaw {
+		inMonth, err := domain.TimestampInRange(movement.MovementDateUTC, startRaw, endRaw)
+		if err != nil {
+			return domain.BudgetMonthlyReport{}, nil, err
+		}
+		if inMonth {
 			monthMovements = append(monthMovements, movement)
 		}
 	}
 
 	manualItems := []domain.TaxPaymentItem{}
 	if taxSettings != nil && taxSettings.CurrencyCode == currency {
-		manual, err := s.repo.ListTaxPayments(ctx, startRaw, endRaw, false)
+		manual, err := s.listTaxPaymentsInRange(ctx, startRaw, endRaw, false)
 		if err != nil {
 			return domain.BudgetMonthlyReport{}, nil, err
 		}

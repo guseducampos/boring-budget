@@ -329,7 +329,24 @@ func (s *SavingsAccountService) ListMovements(ctx context.Context, filter domain
 	if err := domain.ValidateDateRange(filter.DateFromUTC, filter.DateToUTC); err != nil {
 		return nil, err
 	}
-	return s.repo.ListMovements(ctx, filter)
+	// Date bounds are applied on parsed instants, not as SQL string comparisons.
+	fromUTC, toUTC := filter.DateFromUTC, filter.DateToUTC
+	filter.DateFromUTC, filter.DateToUTC = "", ""
+	movements, err := s.repo.ListMovements(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.SavingsMovement, 0, len(movements))
+	for _, movement := range movements {
+		inRange, err := domain.TimestampInRange(movement.MovementDateUTC, fromUTC, toUTC)
+		if err != nil {
+			return nil, err
+		}
+		if inRange {
+			out = append(out, movement)
+		}
+	}
+	return out, nil
 }
 
 // SetEntryFunding marks an expense entry as paid (fully when amount is nil,

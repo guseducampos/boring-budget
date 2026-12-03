@@ -121,3 +121,21 @@ func TestComputeBudgetMonthFullFundingDefaultAndIgnoredIncomeFunding(t *testing.
 		t.Fatalf("expected ignored funding warning, got %+v", got.Warnings)
 	}
 }
+
+func TestComputeBudgetMonthTaxPaymentWinsOverOwnTransferLabel(t *testing.T) {
+	t.Parallel()
+
+	tax := taxSettings()
+	entry := budgetEntry(1, EntryTypeExpense, 30000, inCategory(7), withLabel(9))
+	got := ComputeBudgetMonth(BudgetMonthInput{
+		MonthKey:       "2026-03",
+		CurrencyCode:   "EUR",
+		Entries:        []Entry{entry},
+		TaxSettings:    &tax,
+		BudgetSettings: BudgetSettings{OwnTransferLabelID: i64Ptr(9)},
+	})
+	reserveItems := TaxPaymentItemsFromEntries([]Entry{entry}, tax)
+	if got.TaxPaymentsMinor != 30000 || got.OwnTransferCount != 0 || len(reserveItems) != 1 {
+		t.Fatalf("tax line and reserve must agree on the same entry, got line=%d own=%d reserve=%d", got.TaxPaymentsMinor, got.OwnTransferCount, len(reserveItems))
+	}
+}
