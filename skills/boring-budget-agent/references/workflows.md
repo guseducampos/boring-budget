@@ -111,7 +111,7 @@ Use this reference when executing common `boring-budget` tasks repeatedly.
    - `savings account list|rename|update|archive ... --output json` (`--account` takes an ID or an active name)
    - `savings movement add --account ... --type deposit|withdrawal|valuation --amount ... --date ... [--origin transfer|external] [--source-ref ...] --output json`
    - `savings movement list|update|delete ... --output json` (edits are audited; ask the user before editing or deleting when policy requires it)
-   - `source_ref` is unique among active movements: reuse it to make imports idempotent (`CONFLICT` on duplicates)
+   - `source_ref` is unique among active movements: reuse it to make imports idempotent (`CONFLICT` on duplicates); before importing, check `savings movement list --source-ref <ref> --include-deleted` so user-deleted movements are not re-imported
    - `entry savings-funding set --entry-id ... --account ... [--amount ...]` marks an expense as paid from savings; also record the matching withdrawal movement
 3. Tax reserve and monthly budget:
    - `tax-reserve config set ...` (partial updates; first call needs `--monthly-set-aside` and `--start-month`)

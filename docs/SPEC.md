@@ -229,7 +229,8 @@ Rules:
 - Account references accept a numeric ID (any account, archived included) or an active account name.
 - Movements: `deposit` | `withdrawal` | `valuation`, with date, `amount_minor`, `currency_code` (must equal the account
   currency), optional note, optional `source_ref` (external id such as `bank:<id>`; unique among active movements, so
-  importers can be idempotent), optional `general_bank_account_id` (the non-savings bank account on the other side).
+  importers can be idempotent; importers should look a reference up with `savings movement list --source-ref <ref>
+  --include-deleted` so a movement the user deleted is not re-imported), optional `general_bank_account_id` (the non-savings bank account on the other side).
 - Deposits carry `deposit_origin`: `transfer` (default; money moved from spending money, counts as "to savings") or
   `external` (did not come from tracked income, e.g. interest credited or legacy `independent_add`).
 - Amounts: deposit/withdrawal > 0; valuation >= 0.
@@ -239,7 +240,8 @@ Rules:
 - Valuations never change the balance; the latest valuation up to T is reported as `last_valuation`.
 - Movements are edited in place and soft-deleted. Every create/update/delete writes an `audit_events` row (update rows
   keep both `old` and `new` values). Moving a movement to another account requires the same currency; archived accounts
-  accept no new movements. Confirmation policies (e.g. "ask the user before editing") belong to the calling agent.
+  accept no new movements and cannot be a move target, but movements already on an archived account can still be
+  edited or deleted in place (corrections stay possible after archiving). Confirmation policies (e.g. "ask the user before editing") belong to the calling agent.
 - Legacy migration (`0007`): every `savings_events` row becomes a deposit movement (`transfer_to_savings` -> origin
   `transfer`, `independent_add` -> `external`; amount, currency, date, note, created_at preserved; source bank account
   -> `general_bank_account_id`; original id -> `legacy_savings_event_id`). Events with a destination bank account map to
@@ -274,6 +276,9 @@ Rules:
 - Projection: `next_payment_estimate_minor` when configured, else the most recent positive payment up to T.
   `next_due_date` = first configured due date on or after T. When the projection exceeds the balance a
   `TAX_RESERVE_SHORTFALL` warning is emitted (details in `*_major`).
+- Changing the reserve currency while payments exist in the previous currency succeeds with a
+  `TAX_RESERVE_CURRENCY_CHANGED` warning: those payments no longer count toward the reserve.
+- Date windows (report month, payment lists) compare parsed instants, not timestamp strings.
 
 ## 5) Reporting, Balance, and Queries
 
@@ -344,8 +349,13 @@ If lookup is ambiguous, return deterministic conflict/error with candidate cards
 
 One calendar month (UTC boundaries), one currency (`--currency`, default: tax reserve currency, else settings default).
 
+- Tax-reserve payments/refunds are exactly the entries the reserve counts (section 4.13): in the payment category,
+  in the reserve currency, and carrying the payment label when one is configured. Other entries in the tax
+  category (wrong currency, missing label) stay normal income/expenses.
 - `income` = income entries, excluding own transfers and tax-reserve refunds.
 - `expenses` = expense entries, excluding own transfers, tax-reserve payments and the savings-funded portion.
+- Precedence: an entry that is both a tax-reserve payment and labeled own transfer counts as a tax-reserve payment
+  (on the `tax_payments` line and in the reserve balance), never as an own transfer.
 - `tax_set_aside` = `monthly_set_aside` for months >= `start_month` (the opening cut-off only re-bases the reserve
   balance, it does not change the monthly budget line).
 - `to_savings` = `deposit` movements with origin `transfer` (all accounts in the currency).

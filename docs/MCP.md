@@ -122,6 +122,8 @@ Input conventions:
 - Savings `account` arguments take an account ID (digits) or an active account name, like the CLI
   `--account` flag. `savings_transfer_add` / `savings_entry_add` accept `savings_account` (CLI
   `--savings-account`) and otherwise pick the account exactly like the CLI.
+- Importers: look up `savings_movement_list` with `source_ref` and `include_deleted: true` before
+  adding, so a movement the user deleted is not imported again.
 - `savings_account_update`, `savings_movement_update` and `tax_reserve_config_set` follow the same
   omitted/`null` rule; `opening_balance` + `opening_date` both `null` clears an opening; `due_dates`
   is a list of `MM-DD` strings (`[]` clears).

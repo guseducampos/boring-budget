@@ -46,5 +46,6 @@ Use these codes in `warnings[]` when `ok=true` (or alongside non-fatal results).
 | `ORPHAN_SPENDING_THRESHOLD_EXCEEDED` | Orphan spending is above configured threshold. |
 | `FX_ESTIMATE_USED` | Future-dated conversion used latest available rate estimate. |
 | `TAX_RESERVE_SHORTFALL` | Projected next tax payment exceeds the tax reserve balance (details: `balance_major`, `projected_next_payment_major`, `shortfall_major`, `next_due_date`). |
+| `TAX_RESERVE_CURRENCY_CHANGED` | Tax reserve currency changed while payments exist in the previous currency (details: currencies, payment counts). |
 | `SAVINGS_FUNDING_IGNORED` | Budget report ignored savings funding on entries that are not expenses (details: `entry_ids`). |
 | `OTHER_CURRENCY_IGNORED` | Budget report excluded entries/movements in other currencies (details: counts). |
