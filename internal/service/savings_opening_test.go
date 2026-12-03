@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -79,4 +80,50 @@ func mustParseTime(t *testing.T, value string) time.Time {
 		t.Fatalf("parse %q: %v", value, err)
 	}
 	return parsed
+}
+
+func TestSavingsMovementEditAndDeleteOnArchivedAccount(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	db, err := sqlitestore.OpenAndMigrate(ctx, filepath.Join(t.TempDir(), "archived.db"), portabilityMigrationsDirFromThisFile(t))
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	svc, err := NewSavingsAccountService(sqlitestore.NewSavingsRepo(db))
+	if err != nil {
+		t.Fatalf("account service: %v", err)
+	}
+	account, err := svc.AddAccount(ctx, SavingsAccountAddRequest{Name: "Savings A", CurrencyCode: "EUR"})
+	if err != nil {
+		t.Fatalf("add account: %v", err)
+	}
+	first, err := svc.AddMovement(ctx, domain.SavingsMovementAddInput{AccountID: account.ID, MovementType: domain.SavingsMovementTypeDeposit, AmountMinor: 10000, MovementDateUTC: "2026-01-10"})
+	if err != nil {
+		t.Fatalf("add first: %v", err)
+	}
+	second, err := svc.AddMovement(ctx, domain.SavingsMovementAddInput{AccountID: account.ID, MovementType: domain.SavingsMovementTypeDeposit, AmountMinor: 2000, MovementDateUTC: "2026-01-11"})
+	if err != nil {
+		t.Fatalf("add second: %v", err)
+	}
+	if _, err := svc.ArchiveAccount(ctx, account.ID); err != nil {
+		t.Fatalf("archive: %v", err)
+	}
+
+	amount := int64(9000)
+	edited, err := svc.UpdateMovement(ctx, domain.SavingsMovementUpdateInput{ID: first.ID, AmountMinor: &amount})
+	if err != nil {
+		t.Fatalf("in-place edit on archived account should succeed: %v", err)
+	}
+	if edited.AmountMinor != 9000 || edited.AccountID != account.ID {
+		t.Fatalf("unexpected edited movement %+v", edited)
+	}
+	if _, err := svc.DeleteMovement(ctx, second.ID); err != nil {
+		t.Fatalf("delete on archived account should succeed: %v", err)
+	}
+	if _, err := svc.AddMovement(ctx, domain.SavingsMovementAddInput{AccountID: account.ID, MovementType: domain.SavingsMovementTypeDeposit, AmountMinor: 1, MovementDateUTC: "2026-01-12"}); !errors.Is(err, domain.ErrSavingsAccountArchived) {
+		t.Fatalf("new movements on an archived account must be refused, got %v", err)
+	}
 }
