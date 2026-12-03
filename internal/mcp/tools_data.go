@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 
@@ -33,7 +34,14 @@ func dataBackup(ctx context.Context, env *Env, args dataBackupArgs) (Result, err
 		return Result{}, invalidArgument("file", "file must be an absolute path")
 	}
 	file := filepath.Clean(args.File)
-	if _, err := os.Stat(file); err == nil {
+	if info, err := os.Lstat(file); err == nil {
+		if info.Mode()&os.ModeSymlink != 0 {
+			return Result{}, &ToolError{
+				Code:    "INVALID_ARGUMENT",
+				Message: "backup file must not be a symlink",
+				Details: map[string]any{"field": "file", "value": file},
+			}
+		}
 		return Result{}, &ToolError{
 			Code:    "CONFLICT",
 			Message: "backup file already exists",
@@ -53,6 +61,10 @@ func dataBackup(ctx context.Context, env *Env, args dataBackupArgs) (Result, err
 	}
 	if err := svc.Backup(ctx, file); err != nil {
 		return Result{}, err
+	}
+	// The snapshot holds the whole budget: keep it private to the owner.
+	if err := os.Chmod(file, 0o600); err != nil {
+		return Result{}, fmt.Errorf("restrict backup file permissions: %w", err)
 	}
 	return Result{Data: map[string]any{"backup_file": file}}, nil
 }
