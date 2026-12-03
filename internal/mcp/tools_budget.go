@@ -199,7 +199,7 @@ func registerBudgetTools(r *Registry) {
 		Tool{
 			Name:        "tax_reserve_show",
 			Title:       "Tax reserve status",
-			Description: "Tax reserve balance (opening + monthly set-aside - payments + refunds), projected next payment, next due date and TAX_RESERVE_SHORTFALL warning. Mirrors `tax-reserve show`.",
+			Description: "Tax reserve balance (opening + monthly set-aside - payments + refunds), projected next payment, next due date and TAX_RESERVE_SHORTFALL warning. Before the reserve is tracked (as_of before opening_date, or before start_month without an opening) status is \"not_tracked\" (tracked: false, tracked_from = first tracked day): balance_minor is null and there is no shortfall. Mirrors `tax-reserve show`.",
 			InputSchema: objectSchema(map[string]Schema{
 				"as_of": dateSchema("Status date; a bare date means end of that UTC day. Default now"),
 			}),
@@ -291,7 +291,7 @@ func registerBudgetTools(r *Registry) {
 		Tool{
 			Name:        "report_budget",
 			Title:       "Monthly budget report",
-			Description: "Monthly budget for one calendar month and currency: income - expenses - tax set-aside - to savings = free, with savings-funded expenses, withdrawals, tax payments, tax reserve status and per-account balances. Amounts are *_major strings. Mirrors `budget report`.",
+			Description: "Monthly budget for one calendar month and currency: income - expenses - tax set-aside - to savings = free, with savings-funded expenses, withdrawals, tax payments, tax reserve status and per-account balances. A month ending before the reserve is tracked (before opening_date, or before start_month without an opening) has tax_reserve.status \"not_tracked\" (tracked: false, tracked_from set): balance_major null, no shortfall or TAX_RESERVE_SHORTFALL warning; its tax payments still show in details. Amounts are *_major strings. Mirrors `budget report`.",
 			InputSchema: objectSchema(map[string]Schema{
 				"month":    monthSchema("Calendar month (UTC)"),
 				"currency": currencySchema("Report currency (default: tax reserve currency, else settings default)."),

@@ -275,6 +275,11 @@ Rules:
     and only payments dated on a UTC day after `opening_date` count (the opening replaces earlier set-asides/payments);
   - without an opening: months accrue from start_month through T's month, and payments from the first day of
     start_month count.
+- Tracking: the reserve is tracked from `tracked_from` = `opening_date` (from the first instant of that UTC day) or,
+  without an opening, the first day of `start_month`. Every status carries `tracked` (bool), `status`
+  (`tracked` | `not_tracked`) and `tracked_from`. When T is before `tracked_from` the reserve did not exist yet:
+  `status` is `not_tracked`, `balance_minor` is `null`, nothing is counted, `shortfall` is false and no
+  `TAX_RESERVE_SHORTFALL` warning is emitted (projection and next due date are still reported).
 - Projection: `next_payment_estimate_minor` when configured, else the most recent positive payment up to T.
   `next_due_date` = first configured due date on or after T. When the projection exceeds the balance a
   `TAX_RESERVE_SHORTFALL` warning is emitted (details in `*_major`).
@@ -369,7 +374,10 @@ One calendar month (UTC boundaries), one currency (`--currency`, default: tax re
   `savings_withdrawals`, `savings_external_deposits`, `tax_payments` (net, entries + manual records in the month),
   own-transfer totals, counts of entries/movements in other currencies (warning `OTHER_CURRENCY_IGNORED`).
 - Tax reserve block (as of the last instant of the month) with balance, projection, next due date and shortfall
-  (+ `TAX_RESERVE_SHORTFALL` warning), when the reserve is configured in the report currency.
+  (+ `TAX_RESERVE_SHORTFALL` warning), when the reserve is configured in the report currency. A month that ends
+  before `tracked_from` reports `status: "not_tracked"` with `balance_major: null` and no shortfall/warning (text
+  output: `not tracked (reserve opens <date>)`); the month containing the opening date is tracked from the opening
+  balance. The month's tax payments still appear on the `tax_payments` line.
 - Per active savings account in the currency: opening, deposits, withdrawals, balance (as of month end) and last
   valuation.
 - Own transfers: entries carrying the configured `own_transfer_label_id` (`budget config set`) are neither income nor
