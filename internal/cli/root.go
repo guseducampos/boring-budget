@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -47,6 +48,11 @@ func NewRootCmd() *cobra.Command {
 			}
 
 			opts.Output = strings.ToLower(strings.TrimSpace(opts.Output))
+			if dbPathFlag := cmd.Flags().Lookup("db-path"); dbPathFlag == nil || !dbPathFlag.Changed {
+				if envPath := strings.TrimSpace(os.Getenv(config.EnvDBPath)); envPath != "" {
+					opts.DBPath = envPath
+				}
+			}
 			db, err := sqlitestore.OpenAndMigrate(cmd.Context(), opts.DBPath, opts.MigrationsDir)
 			if err != nil {
 				return fmt.Errorf("initialize sqlite: %w", err)
@@ -99,7 +105,7 @@ func NewRootCmd() *cobra.Command {
 
 	cmd.PersistentFlags().StringVar(&opts.Output, "output", output.FormatHuman, "Output format: human|json")
 	cmd.PersistentFlags().StringVar(&opts.Timezone, "timezone", "UTC", "Display timezone (IANA, e.g. America/New_York)")
-	cmd.PersistentFlags().StringVar(&opts.DBPath, "db-path", opts.DBPath, "SQLite database path")
+	cmd.PersistentFlags().StringVar(&opts.DBPath, "db-path", opts.DBPath, "SQLite database path (env "+config.EnvDBPath+" when unset)")
 	cmd.PersistentFlags().StringVar(&opts.MigrationsDir, "migrations-dir", opts.MigrationsDir, "Migrations directory path")
 
 	cmd.AddCommand(
@@ -115,6 +121,7 @@ func NewRootCmd() *cobra.Command {
 		NewBalanceCmd(opts),
 		NewSetupCmd(opts),
 		NewDataCmd(opts),
+		NewMCPCmd(opts),
 	)
 
 	return cmd

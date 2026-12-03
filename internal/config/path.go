@@ -10,6 +10,9 @@ const (
 	AppDirName      = ".boring-budget"
 	DefaultDBFile   = "boring-budget.db"
 	DefaultDataPerm = 0o755
+
+	// EnvDBPath overrides the default database path when --db-path is not set.
+	EnvDBPath = "BORING_BUDGET_DB_PATH"
 )
 
 func DefaultDataDir() (string, error) {

@@ -1,0 +1,997 @@
+{
+  "tools": [
+    {
+      "name": "balance_show",
+      "title": "Show balance",
+      "description": "Net balance (income minus expense) per currency for lifetime, a date range, or both, with optional converted net. Mirrors `balance show`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "category_id": {
+            "description": "Filter by category ID.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "convert_to": {
+            "description": "Optional target currency for converted net (may fetch FX rates).",
+            "pattern": "^[A-Za-z]{3}$",
+            "type": "string"
+          },
+          "from": {
+            "description": "Range start (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          },
+          "label_ids": {
+            "description": "Filter by label IDs (see label_mode).",
+            "items": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "label_mode": {
+            "description": "How label_ids match. Default any.",
+            "enum": [
+              "any",
+              "all",
+              "none"
+            ],
+            "type": "string"
+          },
+          "scope": {
+            "description": "View scope. Default both.",
+            "enum": [
+              "lifetime",
+              "range",
+              "both"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "description": "Range end (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Show balance",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "category_add",
+      "title": "Add category",
+      "description": "Create a category and return it. Names are unique case-insensitively (CONFLICT otherwise). Mirrors `category add`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Category name.",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Add category",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "category_list",
+      "title": "List categories",
+      "description": "List active categories. Mirrors `category list`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "annotations": {
+        "title": "List categories",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "data_backup",
+      "title": "Back up database",
+      "description": "Write a consistent SQLite snapshot of the database to a new file and return its path. Refuses to overwrite an existing file (CONFLICT). Mirrors `data backup`. Restore is intentionally not exposed over MCP; use the CLI.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "description": "Absolute path of the backup file to create.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Back up database",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "entry_add",
+      "title": "Add entry",
+      "description": "Record an income or expense entry and return the stored entry. Expenses default to payment method cash. Cap overspend is reported as a CAP_EXCEEDED warning, never blocked. Mirrors `entry add`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Positive amount in major units, e.g. \"74.25\".",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          },
+          "bank_account_id": {
+            "description": "Optional bank account ID; defaults from the general_balance link when omitted.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "card_id": {
+            "description": "Card selector by ID (payment_method card).",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "card_lookup": {
+            "description": "Card selector by lookup text (payment_method card).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "card_nickname": {
+            "description": "Card selector by exact nickname (payment_method card).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "category_id": {
+            "description": "Optional category ID.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "currency": {
+            "description": "ISO 4217 currency code, e.g. EUR.",
+            "pattern": "^[A-Za-z]{3}$",
+            "type": "string"
+          },
+          "date": {
+            "description": "Transaction date (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          },
+          "label_ids": {
+            "description": "Optional label IDs.",
+            "items": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "note": {
+            "description": "Optional note.",
+            "type": "string"
+          },
+          "payment_method": {
+            "description": "Expense payment method. Default cash.",
+            "enum": [
+              "cash",
+              "card"
+            ],
+            "type": "string"
+          },
+          "type": {
+            "description": "Entry type.",
+            "enum": [
+              "income",
+              "expense"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency",
+          "date",
+          "type"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Add entry",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "entry_delete",
+      "title": "Delete entry",
+      "description": "Soft-delete an entry (kept for audit, hidden from lists and reports). Requires confirm: true. Mirrors `entry delete`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "description": "Must be true to perform the delete.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "Entry ID.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "confirm",
+          "id"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Delete entry",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "entry_list",
+      "title": "List entries",
+      "description": "List active income/expense entries, ordered deterministically. All filters are optional and combine with AND. Mirrors `entry list`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "bank_account_id": {
+            "description": "Filter by bank account ID.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "card_id": {
+            "description": "Filter by card ID.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "card_lookup": {
+            "description": "Filter by card lookup text.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "card_nickname": {
+            "description": "Filter by exact card nickname.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "category_id": {
+            "description": "Filter by category ID.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "from": {
+            "description": "Inclusive start date (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          },
+          "label_ids": {
+            "description": "Filter by label IDs (see label_mode).",
+            "items": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "label_mode": {
+            "description": "How label_ids match. Default any.",
+            "enum": [
+              "any",
+              "all",
+              "none"
+            ],
+            "type": "string"
+          },
+          "note_contains": {
+            "description": "Case-insensitive substring match on note.",
+            "type": "string"
+          },
+          "payment_method": {
+            "description": "Filter by payment method.",
+            "enum": [
+              "cash",
+              "card",
+              "credit",
+              "debit"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "description": "Inclusive end date; a bare date covers the whole day (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": {
+            "description": "Filter by entry type.",
+            "enum": [
+              "income",
+              "expense"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "title": "List entries",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "entry_update",
+      "title": "Update entry",
+      "description": "Update fields of an existing entry and return the updated entry. Omitted fields stay unchanged; null clears category_id, bank_account_id or note; an empty label_ids array clears labels. amount requires currency. Mirrors `entry update`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "New amount in major units; requires currency.",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          },
+          "bank_account_id": {
+            "description": "New bank account ID, or null to clear.",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "card_id": {
+            "description": "Card selector by ID.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "card_lookup": {
+            "description": "Card selector by lookup text.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "card_nickname": {
+            "description": "Card selector by exact nickname.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "category_id": {
+            "description": "New category ID, or null to clear.",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "currency": {
+            "description": "New ISO 4217 currency code.",
+            "pattern": "^[A-Za-z]{3}$",
+            "type": "string"
+          },
+          "date": {
+            "description": "New transaction date (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          },
+          "id": {
+            "description": "Entry ID.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "label_ids": {
+            "description": "Replacement label IDs; [] clears all labels.",
+            "items": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "note": {
+            "description": "New note, or null to clear.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment_method": {
+            "description": "New payment method.",
+            "enum": [
+              "cash",
+              "card"
+            ],
+            "type": "string"
+          },
+          "type": {
+            "description": "New entry type.",
+            "enum": [
+              "income",
+              "expense"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Update entry",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "label_add",
+      "title": "Add label",
+      "description": "Create a label and return it. Names are unique case-insensitively (CONFLICT otherwise). Mirrors `label add`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Label name.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Add label",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "label_list",
+      "title": "List labels",
+      "description": "List active labels. Mirrors `label list`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "annotations": {
+        "title": "List labels",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "report_bimonthly",
+      "title": "Bimonthly report",
+      "description": "Earnings and spending report for two months starting at month. Mirrors `report bimonthly`. Amounts are major-unit strings (*_major). Includes cap status/history, orphan warnings, general_balance and linked_accounts, like the CLI.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "card_id": {
+            "description": "Filter by card ID.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "card_lookup": {
+            "description": "Filter by card lookup text.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "card_nickname": {
+            "description": "Filter by exact card nickname.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "category_id": {
+            "description": "Filter by category ID.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "convert_to": {
+            "description": "Optional target currency for converted totals (may fetch FX rates).",
+            "pattern": "^[A-Za-z]{3}$",
+            "type": "string"
+          },
+          "group_by": {
+            "description": "Grouping. Default month.",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ],
+            "type": "string"
+          },
+          "label_ids": {
+            "description": "Filter by label IDs (see label_mode).",
+            "items": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "label_mode": {
+            "description": "How label_ids match. Default any.",
+            "enum": [
+              "any",
+              "all",
+              "none"
+            ],
+            "type": "string"
+          },
+          "month": {
+            "description": "Anchor month (YYYY-MM)",
+            "pattern": "^[0-9]{4}-[0-9]{2}$",
+            "type": "string"
+          },
+          "payment_method": {
+            "description": "Filter by payment method.",
+            "enum": [
+              "cash",
+              "card",
+              "credit",
+              "debit"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "month"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Bimonthly report",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "report_monthly",
+      "title": "Monthly report",
+      "description": "Earnings and spending report for one month. Mirrors `report monthly`. Amounts are major-unit strings (*_major). Includes cap status/history, orphan warnings, general_balance and linked_accounts, like the CLI.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "card_id": {
+            "description": "Filter by card ID.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "card_lookup": {
+            "description": "Filter by card lookup text.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "card_nickname": {
+            "description": "Filter by exact card nickname.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "category_id": {
+            "description": "Filter by category ID.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "convert_to": {
+            "description": "Optional target currency for converted totals (may fetch FX rates).",
+            "pattern": "^[A-Za-z]{3}$",
+            "type": "string"
+          },
+          "group_by": {
+            "description": "Grouping. Default month.",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ],
+            "type": "string"
+          },
+          "label_ids": {
+            "description": "Filter by label IDs (see label_mode).",
+            "items": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "label_mode": {
+            "description": "How label_ids match. Default any.",
+            "enum": [
+              "any",
+              "all",
+              "none"
+            ],
+            "type": "string"
+          },
+          "month": {
+            "description": "Anchor month (YYYY-MM)",
+            "pattern": "^[0-9]{4}-[0-9]{2}$",
+            "type": "string"
+          },
+          "payment_method": {
+            "description": "Filter by payment method.",
+            "enum": [
+              "cash",
+              "card",
+              "credit",
+              "debit"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "month"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Monthly report",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "report_quarterly",
+      "title": "Quarterly report",
+      "description": "Earnings and spending report for three months starting at month. Mirrors `report quarterly`. Amounts are major-unit strings (*_major). Includes cap status/history, orphan warnings, general_balance and linked_accounts, like the CLI.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "card_id": {
+            "description": "Filter by card ID.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "card_lookup": {
+            "description": "Filter by card lookup text.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "card_nickname": {
+            "description": "Filter by exact card nickname.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "category_id": {
+            "description": "Filter by category ID.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "convert_to": {
+            "description": "Optional target currency for converted totals (may fetch FX rates).",
+            "pattern": "^[A-Za-z]{3}$",
+            "type": "string"
+          },
+          "group_by": {
+            "description": "Grouping. Default month.",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ],
+            "type": "string"
+          },
+          "label_ids": {
+            "description": "Filter by label IDs (see label_mode).",
+            "items": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "label_mode": {
+            "description": "How label_ids match. Default any.",
+            "enum": [
+              "any",
+              "all",
+              "none"
+            ],
+            "type": "string"
+          },
+          "month": {
+            "description": "Anchor month (YYYY-MM)",
+            "pattern": "^[0-9]{4}-[0-9]{2}$",
+            "type": "string"
+          },
+          "payment_method": {
+            "description": "Filter by payment method.",
+            "enum": [
+              "cash",
+              "card",
+              "credit",
+              "debit"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "month"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Quarterly report",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "report_range",
+      "title": "Report for a date range",
+      "description": "Earnings and spending report for a custom inclusive date range. Mirrors `report range`. Amounts are major-unit strings (*_major). Includes cap status/history, orphan warnings, general_balance and linked_accounts, like the CLI.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "card_id": {
+            "description": "Filter by card ID.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "card_lookup": {
+            "description": "Filter by card lookup text.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "card_nickname": {
+            "description": "Filter by exact card nickname.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "category_id": {
+            "description": "Filter by category ID.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "convert_to": {
+            "description": "Optional target currency for converted totals (may fetch FX rates).",
+            "pattern": "^[A-Za-z]{3}$",
+            "type": "string"
+          },
+          "from": {
+            "description": "Range start (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          },
+          "group_by": {
+            "description": "Grouping. Default month.",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ],
+            "type": "string"
+          },
+          "label_ids": {
+            "description": "Filter by label IDs (see label_mode).",
+            "items": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "label_mode": {
+            "description": "How label_ids match. Default any.",
+            "enum": [
+              "any",
+              "all",
+              "none"
+            ],
+            "type": "string"
+          },
+          "payment_method": {
+            "description": "Filter by payment method.",
+            "enum": [
+              "cash",
+              "card",
+              "credit",
+              "debit"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "description": "Range end; a bare date covers the whole day (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Report for a date range",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "savings_entry_add",
+      "title": "Add to savings",
+      "description": "Add money directly into savings (independent_add event) and return the event. Mirrors `savings entry add`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "description": "Optional savings bank account ID; defaults from the savings link.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "amount": {
+            "description": "Positive amount in major units.",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          },
+          "currency": {
+            "description": "ISO 4217 currency code.",
+            "pattern": "^[A-Za-z]{3}$",
+            "type": "string"
+          },
+          "date": {
+            "description": "Event date (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          },
+          "note": {
+            "description": "Optional note.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency",
+          "date"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Add to savings",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "savings_show",
+      "title": "Show savings",
+      "description": "Show general, savings and total balances per currency for lifetime, a date range, or both. Mirrors `savings show`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "description": "Range start (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          },
+          "scope": {
+            "description": "View scope. Default both.",
+            "enum": [
+              "lifetime",
+              "range",
+              "both"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "description": "Range end (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Show savings",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "savings_transfer_add",
+      "title": "Transfer to savings",
+      "description": "Move money from the general balance into savings (transfer_to_savings event) and return the event. Mirrors `savings transfer add`.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Positive amount in major units.",
+            "pattern": "^[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          },
+          "currency": {
+            "description": "ISO 4217 currency code.",
+            "pattern": "^[A-Za-z]{3}$",
+            "type": "string"
+          },
+          "date": {
+            "description": "Event date (RFC3339 or YYYY-MM-DD)",
+            "minLength": 1,
+            "type": "string"
+          },
+          "destination_account_id": {
+            "description": "Optional destination bank account ID; defaults from the savings link.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "note": {
+            "description": "Optional note.",
+            "type": "string"
+          },
+          "source_account_id": {
+            "description": "Optional source bank account ID; defaults from the general_balance link.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount",
+          "currency",
+          "date"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "title": "Transfer to savings",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    }
+  ]
+}
