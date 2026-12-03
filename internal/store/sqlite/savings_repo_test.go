@@ -175,3 +175,51 @@ func TestSavingsRepoEntryFundingReplaceAndListEventsAdapter(t *testing.T) {
 
 func int64Ptr(value int64) *int64     { return &value }
 func strPtrTest(value string) *string { return &value }
+
+func TestSavingsRepoListEventsSkipsMovementsInsideOpening(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	db := openAuditTriggerTestDB(t)
+	defer db.Close()
+	repo := NewSavingsRepo(db)
+
+	account, err := repo.AddAccount(ctx, domain.SavingsAccountAddInput{Name: "Savings A", CurrencyCode: "EUR"})
+	if err != nil {
+		t.Fatalf("add account: %v", err)
+	}
+	for _, m := range []domain.SavingsMovementAddInput{
+		{AccountID: account.ID, MovementType: domain.SavingsMovementTypeDeposit, DepositOrigin: domain.SavingsDepositOriginTransfer, AmountMinor: 10000, CurrencyCode: "EUR", MovementDateUTC: "2026-01-10T00:00:00Z"},
+		{AccountID: account.ID, MovementType: domain.SavingsMovementTypeDeposit, DepositOrigin: domain.SavingsDepositOriginTransfer, AmountMinor: 500, CurrencyCode: "EUR", MovementDateUTC: "2026-01-31T22:00:00Z"},
+		{AccountID: account.ID, MovementType: domain.SavingsMovementTypeDeposit, DepositOrigin: domain.SavingsDepositOriginTransfer, AmountMinor: 700, CurrencyCode: "EUR", MovementDateUTC: "2026-02-01T00:00:00Z"},
+	} {
+		if _, err := repo.AddMovement(ctx, m); err != nil {
+			t.Fatalf("add movement: %v", err)
+		}
+	}
+	account.OpeningBalanceMinor = int64Ptr(10500)
+	account.OpeningDate = strPtrTest("2026-01-31")
+	if _, err := repo.SaveAccount(ctx, account); err != nil {
+		t.Fatalf("save opening: %v", err)
+	}
+
+	events, err := repo.ListEvents(ctx, domain.SavingsEventListFilter{})
+	if err != nil {
+		t.Fatalf("list events: %v", err)
+	}
+	var total int64
+	for _, event := range events {
+		total += event.AmountMinor
+	}
+	if len(events) != 2 || total != 11200 {
+		t.Fatalf("expected opening (10500) + Feb deposit (700) only, got %+v", events)
+	}
+
+	ranged, err := repo.ListEvents(ctx, domain.SavingsEventListFilter{DateFromUTC: "2026-02-01T00:00:00Z", DateToUTC: "2026-02-01T23:59:59.999999999Z"})
+	if err != nil {
+		t.Fatalf("list ranged events: %v", err)
+	}
+	if len(ranged) != 1 || ranged[0].AmountMinor != 700 {
+		t.Fatalf("range filter should keep only the Feb deposit, got %+v", ranged)
+	}
+}

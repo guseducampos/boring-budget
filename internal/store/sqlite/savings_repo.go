@@ -422,16 +422,44 @@ func (r *SavingsRepo) ListEvents(ctx context.Context, filter domain.SavingsEvent
 		return nil, fmt.Errorf("list savings events: db is nil")
 	}
 
-	rows, err := r.queries.ListActiveSavingsMovementsWithBankAccount(ctx, queries.ListActiveSavingsMovementsWithBankAccountParams{
-		DateFromUtc: nullableString(filter.DateFromUTC),
-		DateToUtc:   nullableString(filter.DateToUTC),
-	})
+	// Date bounds are applied in Go on parsed instants (see
+	// domain.TimestampInRange), not as SQL string comparisons.
+	rows, err := r.queries.ListActiveSavingsMovementsWithBankAccount(ctx, queries.ListActiveSavingsMovementsWithBankAccountParams{})
 	if err != nil {
 		return nil, fmt.Errorf("list savings events: %w", err)
+	}
+	accounts, err := r.ListAccounts(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	openingDateByAccount := make(map[int64]string, len(accounts))
+	for _, account := range accounts {
+		if account.OpeningBalanceMinor != nil && account.OpeningDate != nil {
+			openingDateByAccount[account.ID] = *account.OpeningDate
+		}
 	}
 
 	events := make([]domain.SavingsEvent, 0, len(rows))
 	for _, row := range rows {
+		inRange, err := domain.TimestampInRange(row.MovementDateUtc, filter.DateFromUTC, filter.DateToUTC)
+		if err != nil {
+			return nil, err
+		}
+		if !inRange {
+			continue
+		}
+		// Movements on or before an account's opening date are already part
+		// of the opening balance (emitted below as an opening_balance event):
+		// counting them again would double count.
+		if openingDate, ok := openingDateByAccount[row.AccountID]; ok {
+			after, err := domain.IsAfterOpeningDate(row.MovementDateUtc, openingDate)
+			if err != nil {
+				return nil, err
+			}
+			if !after {
+				continue
+			}
+		}
 		event := domain.SavingsEvent{
 			ID:               row.ID,
 			SavingsAccountID: row.AccountID,
@@ -465,10 +493,6 @@ func (r *SavingsRepo) ListEvents(ctx context.Context, filter domain.SavingsEvent
 	}
 
 	if filter.EventType == "" || filter.EventType == domain.SavingsEventTypeOpeningBalance {
-		accounts, err := r.ListAccounts(ctx, true)
-		if err != nil {
-			return nil, err
-		}
 		for _, account := range accounts {
 			if account.OpeningBalanceMinor == nil || account.OpeningDate == nil || *account.OpeningBalanceMinor == 0 {
 				continue
@@ -478,10 +502,11 @@ func (r *SavingsRepo) ListEvents(ctx context.Context, filter domain.SavingsEvent
 				return nil, domain.ErrInvalidOpeningDate
 			}
 			dateUTC := openingDay.UTC().Format(time.RFC3339Nano)
-			if filter.DateFromUTC != "" && dateUTC < filter.DateFromUTC {
-				continue
+			inRange, err := domain.TimestampInRange(dateUTC, filter.DateFromUTC, filter.DateToUTC)
+			if err != nil {
+				return nil, err
 			}
-			if filter.DateToUTC != "" && dateUTC > filter.DateToUTC {
+			if !inRange {
 				continue
 			}
 			events = append(events, domain.SavingsEvent{
@@ -498,9 +523,18 @@ func (r *SavingsRepo) ListEvents(ctx context.Context, filter domain.SavingsEvent
 		}
 	}
 
+	eventTimes := make(map[int64]time.Time, len(events))
+	for _, event := range events {
+		parsed, err := time.Parse(time.RFC3339Nano, event.EventDateUTC)
+		if err != nil {
+			return nil, domain.ErrInvalidTransactionDate
+		}
+		eventTimes[event.ID] = parsed
+	}
 	sort.SliceStable(events, func(i, j int) bool {
-		if events[i].EventDateUTC != events[j].EventDateUTC {
-			return events[i].EventDateUTC < events[j].EventDateUTC
+		left, right := eventTimes[events[i].ID], eventTimes[events[j].ID]
+		if !left.Equal(right) {
+			return left.Before(right)
 		}
 		return events[i].ID < events[j].ID
 	})

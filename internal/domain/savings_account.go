@@ -354,3 +354,33 @@ func EffectiveFundedAmount(entry Entry, funding EntrySavingsFunding) int64 {
 	}
 	return amount
 }
+
+// TimestampInRange reports whether an RFC3339 timestamp falls inside the
+// inclusive [fromUTC, toUTC] window (either bound may be empty). Timestamps
+// are compared as instants, never as strings: RFC3339Nano values are not
+// fixed-width, so lexical order can differ from time order.
+func TimestampInRange(dateUTC, fromUTC, toUTC string) (bool, error) {
+	value, err := parseTimestampUTC(dateUTC)
+	if err != nil {
+		return false, ErrInvalidTransactionDate
+	}
+	if fromUTC != "" {
+		from, err := parseTimestampUTC(fromUTC)
+		if err != nil {
+			return false, ErrInvalidTransactionDate
+		}
+		if value.Before(from) {
+			return false, nil
+		}
+	}
+	if toUTC != "" {
+		to, err := parseTimestampUTC(toUTC)
+		if err != nil {
+			return false, ErrInvalidTransactionDate
+		}
+		if value.After(to) {
+			return false, nil
+		}
+	}
+	return true, nil
+}

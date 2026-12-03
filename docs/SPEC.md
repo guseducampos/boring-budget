@@ -178,7 +178,9 @@ Rules:
   - the target account is `--savings-account` when given, else the active account linked to the destination bank
     account (same currency), else the per-currency `Unassigned savings <CUR>` account (created on demand).
   - the general/savings replay treats a withdrawal as savings -> general and an account opening balance as a savings
-    add on the opening date. Valuations are ignored.
+    add on the opening date. Deposits and withdrawals dated on or before an account's opening date are skipped (the
+    opening balance already contains them), so the replay agrees with the account balance (section 4.11).
+    Valuations are ignored. Date windows compare parsed instants, not strings.
   - the `savings_events` table is frozen (no longer written); it is kept so migration `0007` can be rolled back.
 - Original rules (still applied by the replay):
 - Savings are tracked as explicit `savings_events`:
