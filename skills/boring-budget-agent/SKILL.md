@@ -154,7 +154,8 @@ boring-budget data backup --file /tmp/boring-budget.db --output json
 ## MCP alternative
 
 If the host supports MCP, `boring-budget mcp` serves the same operations as typed tools over stdio
-(same envelope and error codes; deletes need `confirm: true`). Repository mode reference: `docs/MCP.md`.
+(same envelope and error codes; deletes, archives and savings movement edits need `confirm: true`),
+including savings accounts/movements, savings funding, tax reserve and `report_budget`. Repository mode reference: `docs/MCP.md`.
 
 ## Determinism checklist
 

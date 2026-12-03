@@ -24,10 +24,13 @@ The format follows a lightweight Keep a Changelog style.
   - `budget config set|show` (own-transfer label) and `budget report --month` (JSON report contract + text output)
   - contracts: `savings-account-list.json`, `savings-movement-add.json`, `entry-savings-funding-set.json`, `tax-reserve-show.json`, `budget-report.json`
   - error codes `SAVINGS_ACCOUNT_ARCHIVED`, `TAX_RESERVE_NOT_CONFIGURED`; warnings `TAX_RESERVE_SHORTFALL`, `SAVINGS_FUNDING_IGNORED`, `OTHER_CURRENCY_IGNORED`
+- MCP tools for the budget model: `savings_account_list|show|add|update|archive`, `savings_movement_list|add|update|delete`, `entry_savings_funding_set|clear`, `tax_reserve_show`, `tax_reserve_config_show|set`, `tax_payment_add|list|delete`, `budget_config_show|set`, `report_budget`; `savings_transfer_add` / `savings_entry_add` accept `savings_account`
+- CLI/MCP parity test for `report_monthly`, `balance_show`, `savings_show`, `entry_list` and the budget-model read tools
 
 ### Changed
 
 - `savings transfer add` / `savings entry add` now record deposit movements on a savings account (`--savings-account`, else the account linked to the destination bank account, else `Unassigned savings <CUR>`); event payloads add `savings_account_id`. `savings show` and `bank-account balance show` replays include withdrawals and account opening balances. The `savings_events` table is no longer written. The MCP `savings_transfer_add` / `savings_entry_add` tools follow the same rules.
+- MCP hardening: message lines are capped at 8 MiB (`-32600`); notes are limited to 4096 characters and names/card selectors to 120 in tool schemas; `data_backup` refuses symlinks and writes the backup with mode `0600`.
 - Report outputs now consistently expose major-unit strings only:
   - `report *` responses and report warning details no longer include `*_minor` keys (nullable amounts are emitted as `*_major: null`)
   - `data export --resource report --format json` now writes major-unit report payloads and warning details

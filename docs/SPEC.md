@@ -491,7 +491,10 @@ Reporting/querying:
 - Every tool input schema is a closed object (`additionalProperties: false`), and arguments are validated before execution.
 - Annotations: read tools set `readOnlyHint: true`; writes set `destructiveHint` explicitly; tools that may call the FX provider set `openWorldHint: true`.
 - Write tools return the resulting record. Destructive tools require `confirm: true` and refuse otherwise with `INVALID_ARGUMENT`.
-- `data restore` and `data import` are not exposed over MCP. `data_backup` only creates new files.
+- `data restore` and `data import` are not exposed over MCP. `data_backup` only creates new files, refuses symlinks and writes the file with mode `0600`.
+- Budget-model tools (savings accounts/movements, savings funding, tax reserve, `report_budget`) mirror the CLI surfaces in section 9.1; `savings_movement_update` is treated as destructive (requires `confirm: true`).
+- Input limits: a message line is capped at 8 MiB (`-32600`); notes at most 4096 characters; names at most the category name limit.
+- Shared read tools return the same `data`/`warnings` as the matching CLI `--output json` command (parity-tested).
 - Tool results carry the CLI JSON envelope in `structuredContent` (and serialized in a text content block). Failures set `isError: true` and use the stable error codes in `docs/contracts/errors.md`.
 - The `tools/list` result is a contract: `docs/contracts/mcp-tools-list.json`.
 - No authentication: the server is local-only. Hosts that expose it further must add their own auth and guards.
