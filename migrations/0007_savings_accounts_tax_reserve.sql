@@ -489,8 +489,9 @@ END;
 --   * deposits recorded after Up are inserted (origin transfer ->
 --     transfer_to_savings, external -> independent_add; the savings account's
 --     bank account becomes destination_bank_account_id).
--- Withdrawals, valuations, account names/opening balances, savings funding,
--- tax reserve data and budget settings have no legacy equivalent and are lost.
+-- Withdrawals, valuations, account names/opening balances, movement
+-- source_ref values, savings funding, tax reserve data and budget settings
+-- have no legacy equivalent and are lost.
 DELETE FROM savings_events
 WHERE id IN (
     SELECT legacy_savings_event_id

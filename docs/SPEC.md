@@ -185,7 +185,9 @@ Rules:
     deposits back into it: migrated rows take their current values (deleted or no-longer-deposit movements are
     removed), deposits recorded after the upgrade are inserted (origin `transfer` -> `transfer_to_savings`, `external`
     -> `independent_add`, account bank account -> destination). Withdrawals, valuations, account names and openings,
-    savings funding, tax reserve and budget settings have no legacy equivalent and are lost on rollback.
+    savings funding, tax reserve and budget settings have no legacy equivalent and are lost on rollback. Movement
+    `source_ref` values are lost too, so after a rollback and re-upgrade importers can no longer recognize movements
+    they already imported (re-imports must be reconciled by hand).
   - legacy event IDs returned by `transfer add` / `entry add` are now movement IDs (equal to the old event IDs only
     for migrated rows without gaps; do not rely on it).
 - Original rules (still applied by the replay):
