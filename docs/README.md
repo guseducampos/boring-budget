@@ -40,7 +40,13 @@ Use these for deterministic CLI JSON behavior, warning/error handling, and exit-
 
 Use this when you need a quick map of top-level commands while keeping README focused on product positioning and onboarding context.
 
-## 5) Docs update policy
+## 5) MCP server
+
+- `docs/MCP.md`
+
+Use this when connecting an MCP host or adding MCP tools (`internal/mcp`).
+
+## 6) Docs update policy
 
 When behavior changes:
 1. Update `docs/SPEC.md` (or `docs/contracts/*` for contract-only changes).

@@ -23,6 +23,8 @@ boring-budget <command> --help
 --migrations-dir <path>
 ```
 
+`--db-path` falls back to the `BORING_BUDGET_DB_PATH` environment variable, then to `$HOME/.boring-budget/boring-budget.db`.
+
 ## Command groups
 
 ```bash
@@ -45,5 +47,8 @@ boring-budget cap set|show|history
 boring-budget report range|monthly|bimonthly|quarterly
 boring-budget balance show
 boring-budget data export|import|backup|restore
+boring-budget mcp
 ```
+
+`boring-budget mcp` runs an MCP server over stdio. See `docs/MCP.md`.
 

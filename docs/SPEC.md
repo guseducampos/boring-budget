@@ -277,6 +277,7 @@ If lookup is ambiguous, return deterministic conflict/error with candidate cards
 Package layout:
 - `cmd/boring-budget` (entrypoint)
 - `internal/cli` (commands/flags/rendering)
+- `internal/mcp` (MCP stdio server: protocol, tool registry, thin tool handlers)
 - `internal/service` (use cases)
 - `internal/domain` (business rules)
 - `internal/store/sqlite` (repos + SQL integration)
@@ -373,6 +374,26 @@ Reporting/querying:
   - `card_id`
   - `card_nickname`
   - `card_lookup` text
+
+### 9.2 MCP server
+
+`boring-budget mcp` exposes the service layer to MCP hosts over stdio (operating guide: `docs/MCP.md`).
+
+- Transport: stdio, JSON-RPC 2.0, newline-delimited messages; stdout carries protocol messages only.
+- Protocol: latest supported revision is `2025-11-25`; `2025-06-18`, `2025-03-26` and `2024-11-05` are accepted.
+  A supported requested version is echoed, otherwise the latest is returned.
+- Methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`.
+- DB selection follows the global rule: `--db-path`, then `BORING_BUDGET_DB_PATH`, then the default path.
+- Tools are thin typed wrappers over `internal/service` (no shelling out to CLI commands, no business logic in `internal/mcp`).
+- Every tool input schema is a closed object (`additionalProperties: false`), and arguments are validated before execution.
+- Annotations: read tools set `readOnlyHint: true`; writes set `destructiveHint` explicitly; tools that may call the FX provider set `openWorldHint: true`.
+- Write tools return the resulting record. Destructive tools require `confirm: true` and refuse otherwise with `INVALID_ARGUMENT`.
+- `data restore` and `data import` are not exposed over MCP. `data_backup` only creates new files.
+- Tool results carry the CLI JSON envelope in `structuredContent` (and serialized in a text content block). Failures set `isError: true` and use the stable error codes in `docs/contracts/errors.md`.
+- The `tools/list` result is a contract: `docs/contracts/mcp-tools-list.json`.
+- No authentication: the server is local-only. Hosts that expose it further must add their own auth and guards.
+- Requests are processed sequentially (writes serialized), one session per process, no daemon.
+- `--output` does not apply to `mcp`: the wire format is always MCP JSON-RPC.
 
 ## 10) Onboarding and Portability
 

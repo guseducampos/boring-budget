@@ -6,6 +6,17 @@ The format follows a lightweight Keep a Changelog style.
 
 ## [Unreleased]
 
+### Added
+
+- MCP server: `boring-budget mcp` serves the service layer over stdio (JSON-RPC 2.0, MCP `2025-11-25` with fallback to `2025-06-18`/`2025-03-26`/`2024-11-05`):
+  - `internal/mcp` (protocol, tool registry, schema validation, error mapping) and `internal/cli/mcp.go`
+  - tools: `entry_list|add|update|delete`, `category_list|add`, `label_list|add`, `savings_transfer_add`, `savings_entry_add`, `savings_show`, `report_range|monthly|bimonthly|quarterly`, `balance_show`, `data_backup`
+  - closed input schemas, read/destructive annotations, `confirm: true` required for deletes, write tools return the resulting record
+  - results reuse the CLI JSON envelope and stable error codes; `tools/list` contract in `docs/contracts/mcp-tools-list.json`
+  - docs: `docs/MCP.md`, SPEC section 9.2
+- `BORING_BUDGET_DB_PATH` environment variable sets the database path when `--db-path` is not given (all commands).
+- Release builds report their version (`main.version`) in MCP `serverInfo`.
+
 ### Changed
 
 - Report outputs now consistently expose major-unit strings only:

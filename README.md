@@ -59,6 +59,13 @@ $boring-budget-agent
 
 This skill enforces deterministic JSON mode, stable error/exit handling, and safe write semantics.
 
+## MCP Server
+
+`boring-budget mcp` runs a Model Context Protocol server over stdio. MCP hosts get typed tools for
+entries, categories, labels, savings, reports, balance and backups, with the same JSON envelope and
+error codes as the CLI. It has no auth of its own, so hosts must add their own guards. See
+[`docs/MCP.md`](docs/MCP.md).
+
 ## Installation
 
 ### Homebrew
@@ -130,7 +137,7 @@ Contracts and examples:
 
 ## Data Location and Safety
 
-- Default DB path: `$HOME/.boring-budget/boring-budget.db`
+- Default DB path: `$HOME/.boring-budget/boring-budget.db` (override with `--db-path` or `BORING_BUDGET_DB_PATH`)
 - SQLite WAL mode enabled
 - UTC storage with timezone-aware rendering
 - Soft deletes for key entities

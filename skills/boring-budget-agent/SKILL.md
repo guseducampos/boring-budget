@@ -134,6 +134,11 @@ boring-budget data export --resource report --format json --file /tmp/report.jso
 boring-budget data backup --file /tmp/boring-budget.db --output json
 ```
 
+## MCP alternative
+
+If the host supports MCP, `boring-budget mcp` serves the same operations as typed tools over stdio
+(same envelope and error codes; deletes need `confirm: true`). Repository mode reference: `docs/MCP.md`.
+
 ## Determinism checklist
 
 - Use explicit date windows for reports and exports.
