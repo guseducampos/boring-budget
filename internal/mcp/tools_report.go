@@ -20,8 +20,8 @@ func reportFilterProperties() map[string]Schema {
 		"convert_to":     currencySchema("Optional target currency for converted totals (may fetch FX rates)."),
 		"payment_method": enumSchema("Filter by payment method.", "cash", "card", "credit", "debit"),
 		"card_id":        idSchema("Filter by card ID."),
-		"card_nickname":  nonEmptyStringSchema("Filter by exact card nickname."),
-		"card_lookup":    nonEmptyStringSchema("Filter by card lookup text."),
+		"card_nickname":  nameSchema("Filter by exact card nickname."),
+		"card_lookup":    nameSchema("Filter by card lookup text."),
 	}
 }
 

@@ -13,6 +13,7 @@ sql:
       - "internal/store/sqlite/queries/savings.sql"
       - "internal/store/sqlite/queries/bank_account.sql"
       - "internal/store/sqlite/queries/schedule.sql"
+      - "internal/store/sqlite/queries/budget.sql"
     gen:
       go:
         package: "sqlc"

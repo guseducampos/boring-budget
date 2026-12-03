@@ -92,6 +92,7 @@ func NewEntryCmd(opts *RootOptions) *cobra.Command {
 		newEntryUpdateCmd(opts),
 		newEntryListCmd(opts),
 		newEntryDeleteCmd(opts),
+		newEntrySavingsFundingCmd(opts),
 	)
 
 	return cmd

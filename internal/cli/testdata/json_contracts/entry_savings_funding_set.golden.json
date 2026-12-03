@@ -1,0 +1,18 @@
+{
+  "data": {
+    "funding": {
+      "account_id": 1,
+      "amount_minor": 80000,
+      "created_at_utc": "<timestamp_utc>",
+      "entry_id": 1,
+      "note": "paid from savings"
+    }
+  },
+  "error": null,
+  "meta": {
+    "api_version": "v1",
+    "timestamp_utc": "<timestamp_utc>"
+  },
+  "ok": true,
+  "warnings": []
+}

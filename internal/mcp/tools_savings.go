@@ -26,7 +26,8 @@ func registerSavingsTools(r *Registry) {
 				"date":                   dateSchema("Event date"),
 				"source_account_id":      idSchema("Optional source bank account ID; defaults from the general_balance link."),
 				"destination_account_id": idSchema("Optional destination bank account ID; defaults from the savings link."),
-				"note":                   stringSchema("Optional note."),
+				"savings_account":        accountRefSchema("Optional savings account; default: the account linked to the destination bank account, else 'Unassigned savings <CUR>'."),
+				"note":                   noteSchema("Optional note."),
 			}, "amount", "currency", "date"),
 			Annotations: additiveWrite(false),
 			Handler:     typed(savingsTransferAdd),
@@ -36,11 +37,12 @@ func registerSavingsTools(r *Registry) {
 			Title:       "Add to savings",
 			Description: "Add money directly into savings (independent_add event) and return the event. Mirrors `savings entry add`.",
 			InputSchema: objectSchema(map[string]Schema{
-				"amount":     amountSchema("Positive amount in major units."),
-				"currency":   currencySchema("ISO 4217 currency code."),
-				"date":       dateSchema("Event date"),
-				"account_id": idSchema("Optional savings bank account ID; defaults from the savings link."),
-				"note":       stringSchema("Optional note."),
+				"amount":          amountSchema("Positive amount in major units."),
+				"currency":        currencySchema("ISO 4217 currency code."),
+				"date":            dateSchema("Event date"),
+				"account_id":      idSchema("Optional savings bank account ID; defaults from the savings link."),
+				"savings_account": accountRefSchema("Optional savings account; default: the account linked to the bank account, else 'Unassigned savings <CUR>'."),
+				"note":            noteSchema("Optional note."),
 			}, "amount", "currency", "date"),
 			Annotations: additiveWrite(false),
 			Handler:     typed(savingsEntryAdd),
@@ -66,6 +68,7 @@ type savingsTransferArgs struct {
 	Date                 string `json:"date"`
 	SourceAccountID      int64  `json:"source_account_id"`
 	DestinationAccountID int64  `json:"destination_account_id"`
+	SavingsAccount       string `json:"savings_account"`
 	Note                 string `json:"note"`
 }
 
@@ -78,7 +81,12 @@ func savingsTransferAdd(ctx context.Context, env *Env, args savingsTransferArgs)
 	if err != nil {
 		return Result{}, err
 	}
+	savingsAccountID, err := resolveOptionalSavingsAccount(ctx, env, args.SavingsAccount)
+	if err != nil {
+		return Result{}, err
+	}
 	event, err := svc.AddTransfer(ctx, service.SavingsAddInput{
+		SavingsAccountID:         savingsAccountID,
 		AmountMinor:              amountMinor,
 		CurrencyCode:             args.Currency,
 		EventDateUTC:             args.Date,
@@ -93,11 +101,12 @@ func savingsTransferAdd(ctx context.Context, env *Env, args savingsTransferArgs)
 }
 
 type savingsEntryArgs struct {
-	Amount    string `json:"amount"`
-	Currency  string `json:"currency"`
-	Date      string `json:"date"`
-	AccountID int64  `json:"account_id"`
-	Note      string `json:"note"`
+	Amount         string `json:"amount"`
+	Currency       string `json:"currency"`
+	Date           string `json:"date"`
+	AccountID      int64  `json:"account_id"`
+	SavingsAccount string `json:"savings_account"`
+	Note           string `json:"note"`
 }
 
 func savingsEntryAdd(ctx context.Context, env *Env, args savingsEntryArgs) (Result, error) {
@@ -109,7 +118,12 @@ func savingsEntryAdd(ctx context.Context, env *Env, args savingsEntryArgs) (Resu
 	if err != nil {
 		return Result{}, err
 	}
+	savingsAccountID, err := resolveOptionalSavingsAccount(ctx, env, args.SavingsAccount)
+	if err != nil {
+		return Result{}, err
+	}
 	event, err := svc.AddEntry(ctx, service.SavingsAddInput{
+		SavingsAccountID:         savingsAccountID,
 		AmountMinor:              amountMinor,
 		CurrencyCode:             args.Currency,
 		EventDateUTC:             args.Date,
@@ -230,4 +244,20 @@ func loadBalanceLinks(ctx context.Context, env *Env) []domain.BalanceAccountLink
 		return []domain.BalanceAccountLink{}
 	}
 	return links
+}
+
+// resolveOptionalSavingsAccount mirrors the CLI --savings-account flag.
+func resolveOptionalSavingsAccount(ctx context.Context, env *Env, ref string) (*int64, error) {
+	if ref == "" {
+		return nil, nil
+	}
+	svc, err := newSavingsAccountService(env)
+	if err != nil {
+		return nil, err
+	}
+	account, err := svc.ResolveAccount(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	return &account.ID, nil
 }

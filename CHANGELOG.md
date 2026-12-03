@@ -16,9 +16,24 @@ The format follows a lightweight Keep a Changelog style.
   - docs: `docs/MCP.md`, SPEC section 9.2
 - `BORING_BUDGET_DB_PATH` environment variable sets the database path when `--db-path` is not given (all commands).
 - Release builds report their version (`main.version`) in MCP `serverInfo`.
+- Budget model (savings accounts, tax reserve, monthly free-money report):
+  - `migrations/0007_savings_accounts_tax_reserve.sql` (new tables, audit triggers, lossless migration of `savings_events` into deposit movements)
+  - `savings account add|list|rename|update|archive` and `savings movement add|list|update|delete` (deposit/withdrawal/valuation, `source_ref`, opening balance cut-off, soft delete + audit)
+  - `entry savings-funding set|clear`; entries expose optional `funded_by_savings`
+  - `tax-reserve config set|show`, `tax-reserve payment add|list|delete`, `tax-reserve show` with `TAX_RESERVE_SHORTFALL` warning and configurable due dates
+  - `budget config set|show` (own-transfer label) and `budget report --month` (JSON report contract + text output)
+  - contracts: `savings-account-list.json`, `savings-movement-add.json`, `entry-savings-funding-set.json`, `tax-reserve-show.json`, `budget-report.json`
+  - error codes `SAVINGS_ACCOUNT_ARCHIVED`, `TAX_RESERVE_NOT_CONFIGURED`; warnings `TAX_RESERVE_SHORTFALL`, `SAVINGS_FUNDING_IGNORED`, `OTHER_CURRENCY_IGNORED`
+- MCP tools for the budget model: `savings_account_list|show|add|update|archive`, `savings_movement_list|add|update|delete`, `entry_savings_funding_set|clear`, `tax_reserve_show`, `tax_reserve_config_show|set`, `tax_payment_add|list|delete`, `budget_config_show|set`, `report_budget`; `savings_transfer_add` / `savings_entry_add` accept `savings_account`
+- CLI/MCP parity test for `report_monthly`, `balance_show`, `savings_show`, `entry_list` and the budget-model read tools
 
 ### Changed
 
+- `savings transfer add` / `savings entry add` now record deposit movements on a savings account (`--savings-account`, else the account linked to the destination bank account, else `Unassigned savings <CUR>`); event payloads add `savings_account_id`. `savings show` and `bank-account balance show` replays include withdrawals and account opening balances. The `savings_events` table is no longer written; rolling back migration `0007` copies current deposits back into it (withdrawals, valuations, account metadata, movement `source_ref`s, savings funding and tax reserve data are lost on rollback; without `source_ref` an importer cannot skip already-imported movements after a re-upgrade). Event `id`s returned by these commands are now savings movement ids (they match the old event ids only for migrated rows without gaps). The MCP `savings_transfer_add` / `savings_entry_add` tools follow the same rules.
+- Budget model review fixes: the legacy savings replay skips movements inside an account opening (no double count); date windows compare instants; tax-reserve payments take precedence over the own-transfer label consistently; legacy savings adds without a savings account and without a resolver fail clearly; `tax-reserve config set` warns with `TAX_RESERVE_CURRENCY_CHANGED` when payments exist in the previous currency.
+- Tax reserve: changing the currency of an existing reserve requires restating the configured amounts (`INVALID_ARGUMENT` otherwise).
+- Savings account names are limited to 120 characters (runes), while category names are limited to 120 bytes; MCP schemas count characters for both.
+- MCP hardening: message lines are capped at 8 MiB (`-32600`); notes are limited to 4096 characters and names/card selectors to 120 in tool schemas; `data_backup` refuses symlinks, reserves the target atomically (`O_CREAT|O_EXCL|O_NOFOLLOW`, mode `0600`) and creates missing parent directories with `0700`.
 - Report outputs now consistently expose major-unit strings only:
   - `report *` responses and report warning details no longer include `*_minor` keys (nullable amounts are emitted as `*_major: null`)
   - `data export --resource report --format json` now writes major-unit report payloads and warning details

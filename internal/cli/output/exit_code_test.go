@@ -15,6 +15,8 @@ func TestExitCodeForErrorCode(t *testing.T) {
 		{code: "DB_ERROR", exit: 5},
 		{code: "FX_RATE_UNAVAILABLE", exit: 6},
 		{code: "CONFIG_ERROR", exit: 7},
+		{code: "TAX_RESERVE_NOT_CONFIGURED", exit: 7},
+		{code: "SAVINGS_ACCOUNT_ARCHIVED", exit: 2},
 		{code: "INTERNAL_ERROR", exit: 1},
 		{code: "UNKNOWN", exit: 1},
 	}

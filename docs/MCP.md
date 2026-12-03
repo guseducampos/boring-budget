@@ -29,6 +29,8 @@ BORING_BUDGET_DB_PATH=/path/to/budget.db boring-budget mcp
   listener.
 - Methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`.
   Other methods return JSON-RPC `-32601`. Batches are rejected (`-32600`).
+- Message size: one line is capped at 8 MiB. Longer lines are discarded up to the next newline and
+  answered with `-32600` (`id: null`); the session continues.
 - Protocol version: the server speaks `2025-11-25` and also accepts `2025-06-18`, `2025-03-26`
   and `2024-11-05`. If the client requests one of these, the server answers with the same version;
   otherwise it answers with `2025-11-25` and the client decides whether to continue.
@@ -55,12 +57,16 @@ Example host config (generic `mcpServers` shape):
   per-tool allowlists or a human approval step on writes).
 - Writes are serialized: requests run one at a time.
 - Every write returns the resulting record (`entry`, `event`, `category`, `label`, `deleted`,
-  `backup_file`).
-- Destructive tools (`destructiveHint: true`) require `"confirm": true`. If it's missing or false,
+  `account`, `movement`, `funding`, `payment`, `tax_reserve`, `budget_settings`, `backup_file`).
+- Destructive tools (`destructiveHint: true`) require `"confirm": true`. This includes
+  `savings_movement_update`: editing a recorded movement overwrites it (the audit trail keeps the
+  old values). If it's missing or false,
   the call fails with `INVALID_ARGUMENT` (`details.field = "confirm"`) and nothing changes. Deletes
   stay soft deletes, as in the CLI.
-- `data_backup` only creates new files (`CONFLICT` if the path exists) and requires an absolute
-  path. `data restore` and `data import` are intentionally **not** exposed; use the CLI.
+- `data_backup` only creates new files (`CONFLICT` if the path exists), requires an absolute
+  path, refuses symlinks (`INVALID_ARGUMENT`) and sets the backup file mode to `0600`.
+- Free-text limits: notes (and `note_contains`) at most 4096 characters; names and card selectors
+  at most 120 (the category name limit); `source_ref` at most 256. `data restore` and `data import` are intentionally **not** exposed; use the CLI.
 
 ## Tool catalog
 
@@ -85,6 +91,26 @@ The machine-readable contract is `docs/contracts/mcp-tools-list.json` (the exact
 | `report_quarterly` | read, open world (FX) | `report quarterly` |
 | `balance_show` | read, open world (FX) | `balance show` |
 | `data_backup` | write (new file only) | `data backup` |
+| `savings_account_list` | read | `savings account list` |
+| `savings_account_show` | read | account + balance + movements |
+| `savings_account_add` | write | `savings account add` |
+| `savings_account_update` | write | `savings account rename\|update` |
+| `savings_account_archive` | destructive, needs `confirm` | `savings account archive` |
+| `savings_movement_list` | read | `savings movement list` |
+| `savings_movement_add` | write | `savings movement add` |
+| `savings_movement_update` | destructive, needs `confirm` | `savings movement update` |
+| `savings_movement_delete` | destructive, needs `confirm` | `savings movement delete` |
+| `entry_savings_funding_set` | write | `entry savings-funding set` |
+| `entry_savings_funding_clear` | destructive, needs `confirm` | `entry savings-funding clear` |
+| `tax_reserve_show` | read | `tax-reserve show` |
+| `tax_reserve_config_show` | read | `tax-reserve config show` |
+| `tax_reserve_config_set` | write | `tax-reserve config set` |
+| `tax_payment_add` | write | `tax-reserve payment add` |
+| `tax_payment_list` | read | `tax-reserve payment list` |
+| `tax_payment_delete` | destructive, needs `confirm` | `tax-reserve payment delete` |
+| `budget_config_show` | read | `budget config show` |
+| `budget_config_set` | write | `budget config set` |
+| `report_budget` | read | `budget report` |
 
 Input conventions:
 - Argument names are the CLI flag names in snake_case (`category_id`, `label_ids`, `card_lookup`).
@@ -93,6 +119,22 @@ Input conventions:
 - Dates are RFC3339 or `YYYY-MM-DD`; a bare `to` date covers the whole day.
 - `entry_update`: an omitted field stays unchanged; `null` clears `category_id`, `bank_account_id`
   or `note`; `label_ids: []` clears labels.
+- Savings `account` arguments take an account ID (digits) or an active account name, like the CLI
+  `--account` flag. `savings_transfer_add` / `savings_entry_add` accept `savings_account` (CLI
+  `--savings-account`) and otherwise pick the account exactly like the CLI.
+- `entry_savings_funding_set` overwrites any existing funding on that entry (the previous one is
+  soft-deleted and kept in the audit trail).
+- `tax_reserve_config_set`: changing `currency` on an existing reserve requires restating
+  `monthly_set_aside` and, when set, `opening_balance`/`opening_date` and `next_payment_estimate`
+  (new values or `null`).
+- Importers: look up `savings_movement_list` with `source_ref` and `include_deleted: true` before
+  adding, so a movement the user deleted is not imported again.
+- `savings_account_update`, `savings_movement_update` and `tax_reserve_config_set` follow the same
+  omitted/`null` rule; `opening_balance` + `opening_date` both `null` clears an opening; `due_dates`
+  is a list of `MM-DD` strings (`[]` clears).
+- Results of the shared read tools (`report_monthly`, `balance_show`, `savings_show`, `entry_list`,
+  `report_budget`, ...) are byte-for-byte the CLI `--output json` `data` and `warnings`; a parity
+  test (`internal/cli/mcp_parity_test.go`) enforces it.
 - Every schema is a closed object (`additionalProperties: false`), and unknown arguments are rejected.
 
 ## Results and errors

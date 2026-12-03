@@ -36,6 +36,11 @@ func TestJSONContractsDocsStayInSync(t *testing.T) {
 		{name: "data_export_entries", golden: "data_export_entries.golden.json", docs: "data-export.json"},
 		{name: "data_export_report", golden: "data_export_report.golden.json", docs: "data-export-report.json"},
 		{name: "setup_init", golden: "setup_init.golden.json", docs: "setup-init.json"},
+		{name: "savings_account_list", golden: "savings_account_list.golden.json", docs: "savings-account-list.json"},
+		{name: "savings_movement_add", golden: "savings_movement_add.golden.json", docs: "savings-movement-add.json"},
+		{name: "entry_savings_funding_set", golden: "entry_savings_funding_set.golden.json", docs: "entry-savings-funding-set.json"},
+		{name: "tax_reserve_show", golden: "tax_reserve_show.golden.json", docs: "tax-reserve-show.json"},
+		{name: "budget_report", golden: "budget_report.golden.json", docs: "budget-report.json"},
 	}
 
 	for _, pair := range pairs {

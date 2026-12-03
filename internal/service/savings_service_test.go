@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"testing"
 
@@ -35,6 +36,38 @@ type savingsBalanceLinkReaderStub struct {
 
 func (s *savingsBalanceLinkReaderStub) ListBalanceLinks(ctx context.Context) ([]domain.BalanceAccountLink, error) {
 	return s.listFn(ctx)
+}
+
+type savingsAccountResolverStub struct{}
+
+func (savingsAccountResolverStub) GetAccount(ctx context.Context, id int64) (domain.SavingsAccount, error) {
+	return domain.SavingsAccount{ID: id, CurrencyCode: "USD"}, nil
+}
+
+func (savingsAccountResolverStub) FindActiveAccountByBankAccount(ctx context.Context, bankAccountID int64, currencyCode string) (*domain.SavingsAccount, error) {
+	return nil, nil
+}
+
+func (savingsAccountResolverStub) GetOrCreateUnassignedAccount(ctx context.Context, currencyCode string) (domain.SavingsAccount, error) {
+	return domain.SavingsAccount{ID: 99, CurrencyCode: currencyCode, Kind: domain.SavingsAccountKindUnassigned}, nil
+}
+
+func TestSavingsServiceAddWithoutResolverFailsClearly(t *testing.T) {
+	t.Parallel()
+
+	svc, err := NewSavingsService(&savingsEntryReaderStub{}, &savingsEventRepoStub{
+		addFn: func(ctx context.Context, input domain.SavingsEventAddInput) (domain.SavingsEvent, error) {
+			t.Fatalf("repo must not be called without a savings account")
+			return domain.SavingsEvent{}, nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("new savings service: %v", err)
+	}
+	_, err = svc.AddTransfer(context.Background(), SavingsAddInput{AmountMinor: 100, CurrencyCode: "USD", EventDateUTC: "2026-01-05"})
+	if !errors.Is(err, ErrSavingsAccountResolverRequired) {
+		t.Fatalf("expected ErrSavingsAccountResolverRequired, got %v", err)
+	}
 }
 
 func TestNewSavingsServiceRequiresDependencies(t *testing.T) {
@@ -71,6 +104,7 @@ func TestSavingsServiceAddTransferNormalizesInput(t *testing.T) {
 				return nil, nil
 			},
 		},
+		WithSavingsAccountResolver(savingsAccountResolverStub{}),
 	)
 	if err != nil {
 		t.Fatalf("new savings service: %v", err)
@@ -296,6 +330,7 @@ func TestSavingsServiceAddTransferDefaultsAccountsFromLinks(t *testing.T) {
 				}, nil
 			},
 		}),
+		WithSavingsAccountResolver(savingsAccountResolverStub{}),
 	)
 	if err != nil {
 		t.Fatalf("new savings service: %v", err)

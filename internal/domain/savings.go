@@ -8,6 +8,12 @@ import (
 const (
 	SavingsEventTypeTransferToSavings = "transfer_to_savings"
 	SavingsEventTypeIndependentAdd    = "independent_add"
+
+	// Derived (read-only) event types emitted by the savings-account model for
+	// the general/savings replay: withdrawals move money back to general, and
+	// account opening balances enter savings on the opening date.
+	SavingsEventTypeWithdrawal     = "withdrawal_from_savings"
+	SavingsEventTypeOpeningBalance = "opening_balance"
 )
 
 var (
@@ -16,6 +22,7 @@ var (
 
 type SavingsEvent struct {
 	ID                       int64  `json:"id"`
+	SavingsAccountID         int64  `json:"savings_account_id,omitempty"`
 	EventType                string `json:"event_type"`
 	AmountMinor              int64  `json:"amount_minor"`
 	CurrencyCode             string `json:"currency_code"`
@@ -27,6 +34,7 @@ type SavingsEvent struct {
 }
 
 type SavingsEventAddInput struct {
+	SavingsAccountID         int64
 	EventType                string
 	AmountMinor              int64
 	CurrencyCode             string

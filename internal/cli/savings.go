@@ -19,6 +19,7 @@ type savingsAddFlags struct {
 	sourceAccountIDRaw      string
 	destinationAccountIDRaw string
 	accountIDRaw            string
+	savingsAccountRef       string
 	note                    string
 }
 
@@ -95,6 +96,8 @@ func NewSavingsCmd(opts *RootOptions) *cobra.Command {
 		transferCmd,
 		entryCmd,
 		newSavingsShowCmd(opts),
+		newSavingsAccountCmd(opts),
+		newSavingsMovementCmd(opts),
 	)
 
 	return cmd
@@ -124,6 +127,17 @@ func newSavingsTransferAddCmd(opts *RootOptions) *cobra.Command {
 			if err != nil {
 				return printSavingsError(cmd, savingsOutputFormat(opts), err)
 			}
+			if strings.TrimSpace(flags.savingsAccountRef) != "" {
+				accountSvc, err := newSavingsAccountService(opts)
+				if err != nil {
+					return printBudgetError(cmd, savingsOutputFormat(opts), err)
+				}
+				account, err := accountSvc.ResolveAccount(cmd.Context(), flags.savingsAccountRef)
+				if err != nil {
+					return printBudgetError(cmd, savingsOutputFormat(opts), err)
+				}
+				input.SavingsAccountID = &account.ID
+			}
 
 			event, err := svc.AddTransfer(cmd.Context(), input)
 			if err != nil {
@@ -141,6 +155,7 @@ func newSavingsTransferAddCmd(opts *RootOptions) *cobra.Command {
 	cmd.Flags().StringVar(&flags.dateRaw, "date", "", "Savings event date (RFC3339 or YYYY-MM-DD)")
 	cmd.Flags().StringVar(&flags.sourceAccountIDRaw, "source-account-id", "", "Optional source bank account ID")
 	cmd.Flags().StringVar(&flags.destinationAccountIDRaw, "destination-account-id", "", "Optional destination bank account ID")
+	cmd.Flags().StringVar(&flags.savingsAccountRef, "savings-account", "", "Optional savings account ID or name (default: account linked to the destination bank account, else 'Unassigned savings <CUR>')")
 	cmd.Flags().StringVar(&flags.note, "note", "", "Optional note")
 
 	return cmd
@@ -170,6 +185,17 @@ func newSavingsEntryAddCmd(opts *RootOptions) *cobra.Command {
 			if err != nil {
 				return printSavingsError(cmd, savingsOutputFormat(opts), err)
 			}
+			if strings.TrimSpace(flags.savingsAccountRef) != "" {
+				accountSvc, err := newSavingsAccountService(opts)
+				if err != nil {
+					return printBudgetError(cmd, savingsOutputFormat(opts), err)
+				}
+				account, err := accountSvc.ResolveAccount(cmd.Context(), flags.savingsAccountRef)
+				if err != nil {
+					return printBudgetError(cmd, savingsOutputFormat(opts), err)
+				}
+				input.SavingsAccountID = &account.ID
+			}
 
 			event, err := svc.AddEntry(cmd.Context(), input)
 			if err != nil {
@@ -186,6 +212,7 @@ func newSavingsEntryAddCmd(opts *RootOptions) *cobra.Command {
 	cmd.Flags().StringVar(&flags.currency, "currency", defaultEntryCurrency, "ISO currency code (e.g. USD)")
 	cmd.Flags().StringVar(&flags.dateRaw, "date", "", "Savings event date (RFC3339 or YYYY-MM-DD)")
 	cmd.Flags().StringVar(&flags.accountIDRaw, "account-id", "", "Optional savings bank account ID")
+	cmd.Flags().StringVar(&flags.savingsAccountRef, "savings-account", "", "Optional savings account ID or name (default: account linked to the bank account, else 'Unassigned savings <CUR>')")
 	cmd.Flags().StringVar(&flags.note, "note", "", "Optional note")
 
 	return cmd
@@ -274,6 +301,7 @@ func newSavingsService(opts *RootOptions) (*service.SavingsService, error) {
 		entryRepo,
 		savingsRepo,
 		service.WithSavingsBalanceLinkReader(bankAccountRepo),
+		service.WithSavingsAccountResolver(savingsRepo),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("savings service init: %w", err)
@@ -472,8 +500,13 @@ func codeFromSavingsError(err error) string {
 		errors.Is(err, domain.ErrInvalidBankAccountID),
 		errors.Is(err, domain.ErrInvalidSavingsEventType):
 		return "INVALID_ARGUMENT"
-	case errors.Is(err, domain.ErrBankAccountNotFound):
+	case errors.Is(err, domain.ErrBankAccountNotFound),
+		errors.Is(err, domain.ErrSavingsAccountNotFound):
 		return "NOT_FOUND"
+	case errors.Is(err, domain.ErrSavingsAccountArchived):
+		return "SAVINGS_ACCOUNT_ARCHIVED"
+	case errors.Is(err, domain.ErrSavingsMovementCurrency):
+		return "INVALID_ARGUMENT"
 	default:
 		msg := strings.ToLower(err.Error())
 		if strings.Contains(msg, "unique constraint") || strings.Contains(msg, "constraint failed") {

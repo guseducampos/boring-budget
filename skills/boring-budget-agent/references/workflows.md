@@ -105,14 +105,27 @@ Use this reference when executing common `boring-budget` tasks repeatedly.
    - `savings entry add --amount ... --currency ... --date ... [--account-id ...] --output json`
    - `savings show --scope lifetime|range|both ... --output json`
    - if account ids are omitted, transfer/entry defaults are derived from linked `general_balance` and `savings` targets when present
-2. Bank-account metadata and links:
+   - legacy transfer/entry adds become deposit movements on `--savings-account`, else the account linked to the destination bank account, else `Unassigned savings <CUR>`
+2. Savings accounts and movements:
+   - `savings account add --name ... --currency ... [--opening-balance ... --opening-date YYYY-MM-DD] [--bank-account-id ...] --output json`
+   - `savings account list|rename|update|archive ... --output json` (`--account` takes an ID or an active name)
+   - `savings movement add --account ... --type deposit|withdrawal|valuation --amount ... --date ... [--origin transfer|external] [--source-ref ...] --output json`
+   - `savings movement list|update|delete ... --output json` (edits are audited; ask the user before editing or deleting when policy requires it)
+   - `source_ref` is unique among active movements: reuse it to make imports idempotent (`CONFLICT` on duplicates); before importing, check `savings movement list --source-ref <ref> --include-deleted` so user-deleted movements are not re-imported
+   - `entry savings-funding set --entry-id ... --account ... [--amount ...]` marks an expense as paid from savings; also record the matching withdrawal movement
+3. Tax reserve and monthly budget:
+   - `tax-reserve config set ...` (partial updates; first call needs `--monthly-set-aside` and `--start-month`)
+   - `tax-reserve payment add --amount ... [--refund] --date ...`, `tax-reserve payment list|delete`
+   - `tax-reserve show [--as-of ...]` -> `TAX_RESERVE_SHORTFALL` warning when the projected payment exceeds the balance
+   - `budget config set --own-transfer-label-id ...`, `budget report --month YYYY-MM [--currency ...]`
+4. Bank-account metadata and links:
    - `bank-account add --alias ... --last4 .... --output json`
    - `bank-account list --output json`
    - `bank-account link set --target general_balance|savings --account-id <id> --output json`
    - `bank-account link clear --target general_balance|savings --output json`
    - `bank-account balance show --scope lifetime|range|both ... --output json`
    - same bank account can be linked to both `general_balance` and `savings`
-3. Scheduled fixed expenses:
+5. Scheduled fixed expenses:
    - `schedule add --name ... --amount ... --currency ... --day 1..28 --start-month YYYY-MM --output json`
    - `schedule add` auto-registers a managed user crontab entry on Linux/macOS
    - if cron registration fails, `schedule add` fails and no schedule row is created

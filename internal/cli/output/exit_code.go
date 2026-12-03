@@ -26,7 +26,7 @@ func SetProcessExitCodeFromEnvelope(envelope Envelope) {
 
 func ExitCodeForErrorCode(errorCode string) int {
 	switch strings.ToUpper(strings.TrimSpace(errorCode)) {
-	case "INVALID_ARGUMENT", "INVALID_DATE_RANGE", "INVALID_CURRENCY_CODE":
+	case "INVALID_ARGUMENT", "INVALID_DATE_RANGE", "INVALID_CURRENCY_CODE", "SAVINGS_ACCOUNT_ARCHIVED":
 		return 2
 	case "NOT_FOUND":
 		return 3
@@ -36,7 +36,7 @@ func ExitCodeForErrorCode(errorCode string) int {
 		return 5
 	case "FX_RATE_UNAVAILABLE":
 		return 6
-	case "CONFIG_ERROR":
+	case "CONFIG_ERROR", "TAX_RESERVE_NOT_CONFIGURED":
 		return 7
 	case "INTERNAL_ERROR":
 		return 1

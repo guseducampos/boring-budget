@@ -1,0 +1,62 @@
+{
+  "data": {
+    "accounts": [
+      {
+        "archived_at_utc": null,
+        "balance": {
+          "account_id": 1,
+          "balance_minor": 170000,
+          "currency_code": "EUR",
+          "deposits_minor": 0,
+          "last_valuation": null,
+          "movements_before_opening": 1,
+          "opening_balance_minor": 250000,
+          "withdrawals_minor": 80000
+        },
+        "bank_account_id": null,
+        "created_at_utc": "<timestamp_utc>",
+        "currency_code": "EUR",
+        "id": 1,
+        "kind": "user",
+        "name": "Savings A",
+        "opening_balance_minor": 250000,
+        "opening_date": "2026-02-28",
+        "updated_at_utc": "<timestamp_utc>"
+      },
+      {
+        "archived_at_utc": null,
+        "balance": {
+          "account_id": 2,
+          "balance_minor": 35750,
+          "currency_code": "EUR",
+          "deposits_minor": 35750,
+          "last_valuation": {
+            "amount_minor": 36000,
+            "date_utc": "2026-03-31T00:00:00Z",
+            "movement_id": 5
+          },
+          "movements_before_opening": 0,
+          "opening_balance_minor": 0,
+          "withdrawals_minor": 0
+        },
+        "bank_account_id": null,
+        "created_at_utc": "<timestamp_utc>",
+        "currency_code": "EUR",
+        "id": 2,
+        "kind": "user",
+        "name": "Broker B",
+        "opening_balance_minor": null,
+        "opening_date": null,
+        "updated_at_utc": "<timestamp_utc>"
+      }
+    ],
+    "as_of_utc": "2026-03-31T23:59:59.999999999Z"
+  },
+  "error": null,
+  "meta": {
+    "api_version": "v1",
+    "timestamp_utc": "<timestamp_utc>"
+  },
+  "ok": true,
+  "warnings": []
+}

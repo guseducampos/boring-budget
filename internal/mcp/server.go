@@ -112,7 +112,14 @@ func (s *Server) Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 			return nil
 		}
 
-		line, readErr := reader.ReadBytes('\n')
+		line, tooLong, readErr := readLine(reader, MaxMessageBytes)
+		if tooLong {
+			resp := errorResponse(json.RawMessage("null"), rpcInvalidRequest, "message too large", map[string]any{"max_bytes": MaxMessageBytes})
+			if err := writeMessage(writer, resp); err != nil {
+				return fmt.Errorf("mcp write: %w", err)
+			}
+			line = nil
+		}
 		line = bytes.TrimSpace(line)
 		if len(line) > 0 {
 			if resp := s.handleMessage(ctx, line); resp != nil {
@@ -128,6 +135,33 @@ func (s *Server) Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 			}
 			return fmt.Errorf("mcp read: %w", readErr)
 		}
+	}
+}
+
+// MaxMessageBytes caps one newline-delimited message. Longer lines are
+// discarded up to the next newline and answered with -32600.
+const MaxMessageBytes = 8 << 20
+
+// readLine reads one line (without enforcing a trailing newline at EOF). When
+// the line exceeds max bytes it is consumed up to the newline and tooLong is
+// reported with no data.
+func readLine(reader *bufio.Reader, max int) ([]byte, bool, error) {
+	var line []byte
+	tooLong := false
+	for {
+		chunk, err := reader.ReadSlice('\n')
+		if !tooLong {
+			if len(line)+len(chunk) > max {
+				tooLong = true
+				line = nil
+			} else {
+				line = append(line, chunk...)
+			}
+		}
+		if err == bufio.ErrBufferFull {
+			continue
+		}
+		return line, tooLong, err
 	}
 }
 
