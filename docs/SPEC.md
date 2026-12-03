@@ -42,6 +42,8 @@ Build an agent-friendly Go CLI for personal budgeting with:
 - Savings are tracked independently from general spending flow.
 - Users can associate optional bank accounts to `general_balance` and `savings`.
 - Scheduled monthly fixed expenses are first-class and executable deterministically.
+- Savings are held in named savings accounts; balance = opening + deposits - withdrawals after the opening date; valuations are reported separately.
+- A tax reserve (monthly set-aside, payments drawn, shortfall warning) and a monthly budget report (free money) are first-class.
 
 ## 3) Product Scope
 
@@ -63,6 +65,10 @@ Build an agent-friendly Go CLI for personal budgeting with:
 14. Savings ledger (transfer-to-savings and independent savings adds).
 15. Optional bank-account registry and balance linkage.
 16. Scheduled monthly fixed-expense templates and cron-based scheduled execution.
+17. Named savings accounts with deposit/withdrawal/valuation movements (section 4.11).
+18. Expense entries funded (fully or partly) by a savings account (section 4.12).
+19. Tax reserve with configurable set-aside, payments, refunds, due dates and shortfall warning (section 4.13).
+20. Monthly budget report: income - expenses - tax set-aside - to savings = free (section 5.3).
 
 ### 3.2 Post-MVP candidates
 
@@ -164,8 +170,17 @@ Rules:
   - current date in display timezone
 - Reminders are out of current scope.
 
-### 4.8 Savings rules
+### 4.8 Savings rules (legacy event surface)
 
+- Since migration `0007`, savings data lives in savings accounts and movements (section 4.11). The legacy commands
+  (`savings transfer add`, `savings entry add`, `savings show`) remain and operate on that model:
+  - `transfer add` records a `deposit` with origin `transfer`; `entry add` records a `deposit` with origin `external`.
+  - the target account is `--savings-account` when given, else the active account linked to the destination bank
+    account (same currency), else the per-currency `Unassigned savings <CUR>` account (created on demand).
+  - the general/savings replay treats a withdrawal as savings -> general and an account opening balance as a savings
+    add on the opening date. Valuations are ignored.
+  - the `savings_events` table is frozen (no longer written); it is kept so migration `0007` can be rolled back.
+- Original rules (still applied by the replay):
 - Savings are tracked as explicit `savings_events`:
   - `transfer_to_savings` (move from general to savings)
   - `independent_add` (add directly to savings)
@@ -197,6 +212,60 @@ Rules:
 - Execution creates expense entries (cash default) and records generated occurrences.
 - On Linux and macOS, creating a schedule must ensure a managed user-cron entry exists to run `schedule run` automatically.
 - Schedule execution remains deterministic and idempotent, so repeated cron invocations are safe.
+
+### 4.11 Savings accounts and movements
+
+- A savings account has: `name` (required, unique case-insensitively among active accounts), `currency_code`
+  (immutable), optional `bank_account_id`, optional opening `{opening_balance_minor >= 0, opening_date (YYYY-MM-DD)}`
+  (both or neither), `kind` (`user` | `unassigned`), and soft archive (`archived_at_utc`).
+- Account references accept a numeric ID (any account, archived included) or an active account name.
+- Movements: `deposit` | `withdrawal` | `valuation`, with date, `amount_minor`, `currency_code` (must equal the account
+  currency), optional note, optional `source_ref` (external id such as `bank:<id>`; unique among active movements, so
+  importers can be idempotent), optional `general_bank_account_id` (the non-savings bank account on the other side).
+- Deposits carry `deposit_origin`: `transfer` (default; money moved from spending money, counts as "to savings") or
+  `external` (did not come from tracked income, e.g. interest credited or legacy `independent_add`).
+- Amounts: deposit/withdrawal > 0; valuation >= 0.
+- Balance as of a date T (inclusive) = opening balance (when opening_date <= T) + deposits - withdrawals, counting only
+  movements dated on a UTC day strictly after `opening_date` (movements on or before it are already contained in the
+  opening balance and reported as `movements_before_opening`). Without an opening, all movements up to T count.
+- Valuations never change the balance; the latest valuation up to T is reported as `last_valuation`.
+- Movements are edited in place and soft-deleted. Every create/update/delete writes an `audit_events` row (update rows
+  keep both `old` and `new` values). Moving a movement to another account requires the same currency; archived accounts
+  accept no new movements. Confirmation policies (e.g. "ask the user before editing") belong to the calling agent.
+- Legacy migration (`0007`): every `savings_events` row becomes a deposit movement (`transfer_to_savings` -> origin
+  `transfer`, `independent_add` -> `external`; amount, currency, date, note, created_at preserved; source bank account
+  -> `general_bank_account_id`; original id -> `legacy_savings_event_id`). Events with a destination bank account map to
+  one account per (bank account, currency) named `<alias> savings <CUR> #<bank_account_id>` linked to that bank account;
+  events without one map to `Unassigned savings <CUR>`. Operators then rename accounts (`savings account rename`) and
+  reassign movements (`savings movement update --id <id> --account <account>`).
+
+### 4.12 Savings-funded expenses
+
+- An expense entry may carry `funded_by_savings {account_id, amount_minor|null, note}`; `amount_minor = null` means the
+  full entry amount. Set requires: active expense entry, active account in the entry currency, amount <= entry amount.
+- The funded portion still counts in total spend but is excluded from budget `expenses` (and therefore from free money).
+- Funding never changes the account balance: the matching `withdrawal` movement does. Each amount is thus counted once.
+- At report time the funded amount is capped at the current entry amount; funding on an entry that is no longer an
+  expense is ignored with a `SAVINGS_FUNDING_IGNORED` warning.
+- Set replaces the previous funding (soft delete + insert); clear soft-deletes it; both are audited.
+
+### 4.13 Tax reserve
+
+- Single configuration: `currency_code`, `monthly_set_aside_minor`, `start_month` (YYYY-MM), optional opening
+  `{opening_date, opening_balance_minor}`, optional `payment_category_id`, optional `payment_label_id`, `due_dates`
+  (list of `MM-DD`, configurable, may be empty), optional `next_payment_estimate_minor`.
+- Payments drawn from the reserve:
+  - entries in the payment category, in the reserve currency, carrying the payment label when one is configured;
+    expense entries are payments, income entries are refunds/credits (negative payments);
+  - manual payment records (`tax-reserve payment add`, `--refund` stores a negative amount) for corrections/year-end.
+- Balance as of T = opening + set_aside x months_accrued - payments, where
+  - with an opening: months accrue from max(start_month, month after the opening month) through T's month (inclusive),
+    and only payments dated on a UTC day after `opening_date` count (the opening replaces earlier set-asides/payments);
+  - without an opening: months accrue from start_month through T's month, and payments from the first day of
+    start_month count.
+- Projection: `next_payment_estimate_minor` when configured, else the most recent positive payment up to T.
+  `next_due_date` = first configured due date on or after T. When the projection exceeds the balance a
+  `TAX_RESERVE_SHORTFALL` warning is emitted (details in `*_major`).
 
 ## 5) Reporting, Balance, and Queries
 
@@ -263,6 +332,27 @@ Users can query spending by:
 
 If lookup is ambiguous, return deterministic conflict/error with candidate cards.
 
+### 5.3 Monthly budget report (`budget report --month YYYY-MM`)
+
+One calendar month (UTC boundaries), one currency (`--currency`, default: tax reserve currency, else settings default).
+
+- `income` = income entries, excluding own transfers and tax-reserve refunds.
+- `expenses` = expense entries, excluding own transfers, tax-reserve payments and the savings-funded portion.
+- `tax_set_aside` = `monthly_set_aside` for months >= `start_month` (the opening cut-off only re-bases the reserve
+  balance, it does not change the monthly budget line).
+- `to_savings` = `deposit` movements with origin `transfer` (all accounts in the currency).
+- `free` = income - expenses - tax_set_aside - to_savings.
+- Detail lines: `total_spend` (expenses incl. the savings-funded portion), `savings_funded_expenses`,
+  `savings_withdrawals`, `savings_external_deposits`, `tax_payments` (net, entries + manual records in the month),
+  own-transfer totals, counts of entries/movements in other currencies (warning `OTHER_CURRENCY_IGNORED`).
+- Tax reserve block (as of the last instant of the month) with balance, projection, next due date and shortfall
+  (+ `TAX_RESERVE_SHORTFALL` warning), when the reserve is configured in the report currency.
+- Per active savings account in the currency: opening, deposits, withdrawals, balance (as of month end) and last
+  valuation.
+- Own transfers: entries carrying the configured `own_transfer_label_id` (`budget config set`) are neither income nor
+  expense. Savings deposits/withdrawals and card payments are not entries, so they never count as income or expense.
+- Monetary fields are `*_major` strings only (report contract rule). Human output renders a text table.
+
 ## 6) FX Conversion Rules
 
 - Provider: Frankfurter API (`api.frankfurter.app`) backed by ECB reference data.
@@ -309,13 +399,19 @@ Core entities:
 - `monthly_cap_changes`
 - `settings`
 - `fx_rate_snapshots`
-- `savings_events`
+- `savings_events` (legacy, frozen since `0007`)
 - `savings_events.source_bank_account_id` (nullable)
 - `savings_events.destination_bank_account_id` (nullable)
 - `bank_accounts`
 - `balance_account_links`
 - `scheduled_payments`
 - `scheduled_payment_executions`
+- `savings_accounts`
+- `savings_movements`
+- `entry_savings_funding`
+- `tax_reserve_settings` (single row)
+- `tax_reserve_payments`
+- `budget_settings` (single row, `own_transfer_label_id`)
 - `audit_events`
 - `schema_migrations`
 
@@ -351,6 +447,13 @@ Maintain:
 No interactive prompts in core commands by default.
 
 ### 9.1 New command surfaces (required)
+
+Savings accounts, tax reserve and budget (see `docs/COMMANDS.md`):
+- `savings account add|list|rename|update|archive`
+- `savings movement add|list|update|delete`
+- `entry savings-funding set|clear`
+- `tax-reserve config set|show`, `tax-reserve payment add|list|delete`, `tax-reserve show`
+- `budget config set|show`, `budget report`
 
 Card management:
 - `card add`
