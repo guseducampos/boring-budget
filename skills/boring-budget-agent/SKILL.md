@@ -114,6 +114,23 @@ boring-budget savings entry add --amount 50.00 --currency USD --date 2026-02-13 
 boring-budget savings entry add --amount 50.00 --currency USD --date 2026-02-13 --account-id 2 --note "Gift saved" --output json
 boring-budget savings show --scope both --from 2026-02-01 --to 2026-02-28 --output json
 
+# Savings accounts, movements, savings-funded expenses
+boring-budget savings account add --name "Savings A" --currency USD --opening-balance 1000.00 --opening-date 2026-01-31 --output json
+boring-budget savings account list --as-of 2026-02-28 --output json
+boring-budget savings movement add --account "Savings A" --type deposit --amount 200.00 --date 2026-02-12 --source-ref bank:abc --output json
+boring-budget savings movement add --account "Savings A" --type withdrawal --amount 400.00 --date 2026-02-14 --output json
+boring-budget savings movement add --account "Savings A" --type valuation --amount 805.00 --date 2026-02-28 --output json
+boring-budget savings movement update --id 2 --amount 450.00 --output json
+boring-budget savings movement delete --id 2 --output json
+boring-budget entry savings-funding set --entry-id 7 --account "Savings A" --amount 400.00 --output json
+
+# Tax reserve and monthly budget
+boring-budget tax-reserve config set --currency USD --monthly-set-aside 500.00 --start-month 2026-01 --category-id 3 --due-dates 01-20,04-20,07-20,10-20 --output json
+boring-budget tax-reserve payment add --amount 50.00 --refund --date 2026-03-01 --output json
+boring-budget tax-reserve show --output json
+boring-budget budget config set --own-transfer-label-id 2 --output json
+boring-budget budget report --month 2026-02 --output json
+
 # Bank accounts
 boring-budget bank-account add --alias "Main Checking" --last4 1234 --output json
 boring-budget bank-account link set --target general_balance --account-id 1 --output json
