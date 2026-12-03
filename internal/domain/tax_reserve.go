@@ -28,6 +28,9 @@ var (
 	ErrTaxPaymentSourceRefExists  = errors.New("tax payment source_ref already exists")
 	ErrInvalidTaxPaymentEstimate  = errors.New("invalid next payment estimate")
 	ErrTaxReserveRequiresSetAside = errors.New("monthly set-aside and start month are required on first configuration")
+	// ErrTaxReserveCurrencyAmounts: changing the currency of an existing reserve
+	// requires restating every configured amount in the new currency.
+	ErrTaxReserveCurrencyAmounts = errors.New("changing the reserve currency requires restating the monthly set-aside, the opening (or clearing it) and the next payment estimate (or clearing it)")
 )
 
 type TaxReserveSettings struct {

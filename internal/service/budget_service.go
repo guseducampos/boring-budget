@@ -114,6 +114,15 @@ func (s *BudgetService) ConfigureTaxReserve(ctx context.Context, input TaxReserv
 		if err != nil {
 			return domain.TaxReserveSettings{}, nil, err
 		}
+		if !isNew && currency != current.CurrencyCode {
+			// Amounts are stored in minor units of the reserve currency; never
+			// reinterpret them silently in another currency.
+			missingOpening := current.OpeningBalanceMinor != nil && !input.SetOpening
+			missingEstimate := current.NextPaymentEstimateMinor != nil && !input.SetEstimate
+			if input.MonthlySetAsideMinor == nil || missingOpening || missingEstimate {
+				return domain.TaxReserveSettings{}, nil, domain.ErrTaxReserveCurrencyAmounts
+			}
+		}
 		current.CurrencyCode = currency
 	} else if isNew {
 		currency, err := s.defaultCurrency(ctx)

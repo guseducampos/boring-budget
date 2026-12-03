@@ -108,6 +108,7 @@ var errorClasses = []errorClass{
 	{domain.ErrInvalidTaxPaymentID, "INVALID_ARGUMENT", "payment id must be a positive integer"},
 	{domain.ErrTaxPaymentCurrency, "INVALID_ARGUMENT", "tax payment currency must match the tax reserve currency"},
 	{domain.ErrInvalidTaxPaymentEstimate, "INVALID_ARGUMENT", "next payment estimate must be greater than zero"},
+	{domain.ErrTaxReserveCurrencyAmounts, "INVALID_ARGUMENT", "changing the reserve currency requires restating monthly_set_aside, opening_balance/opening_date (or null) and next_payment_estimate (or null)"},
 	{domain.ErrTaxReserveRequiresSetAside, "INVALID_ARGUMENT", "monthly set-aside and start month are required on first configuration"},
 	{service.ErrBudgetCurrencyRequired, "INVALID_ARGUMENT", "currency is required (no tax reserve or default currency configured)"},
 

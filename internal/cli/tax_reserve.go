@@ -116,7 +116,7 @@ func newTaxReserveConfigSetCmd(opts *RootOptions) *cobra.Command {
 			return output.Print(cmd.OutOrStdout(), format, output.NewSuccessEnvelope(map[string]any{"tax_reserve": settings}, toWarningPayloads(warnings)))
 		},
 	}
-	cmd.Flags().StringVar(&currency, "currency", "", "Reserve currency (default: settings default currency)")
+	cmd.Flags().StringVar(&currency, "currency", "", "Reserve currency (default: settings default currency); changing it requires restating --monthly-set-aside and any opening/estimate")
 	cmd.Flags().StringVar(&setAsideRaw, "monthly-set-aside", "", "Amount set aside each calendar month, major units")
 	cmd.Flags().StringVar(&startMonth, "start-month", "", "First month with a set-aside (YYYY-MM)")
 	cmd.Flags().StringVar(&openingBalanceRaw, "opening-balance", "", "Reserve balance on --opening-date, major units")

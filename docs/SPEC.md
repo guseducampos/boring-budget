@@ -276,8 +276,11 @@ Rules:
 - Projection: `next_payment_estimate_minor` when configured, else the most recent positive payment up to T.
   `next_due_date` = first configured due date on or after T. When the projection exceeds the balance a
   `TAX_RESERVE_SHORTFALL` warning is emitted (details in `*_major`).
-- Changing the reserve currency while payments exist in the previous currency succeeds with a
-  `TAX_RESERVE_CURRENCY_CHANGED` warning: those payments no longer count toward the reserve.
+- Changing the currency of an existing reserve requires restating its amounts in the same call: the monthly set-aside,
+  and the opening and next-payment estimate when they are set (new values or explicit clear); otherwise
+  `INVALID_ARGUMENT`. Stored amounts are never reinterpreted in another currency.
+- A currency change while payments exist in the previous currency succeeds with a `TAX_RESERVE_CURRENCY_CHANGED`
+  warning: those payments no longer count toward the reserve.
 - Date windows (report month, payment lists) compare parsed instants, not timestamp strings.
 
 ## 5) Reporting, Balance, and Queries

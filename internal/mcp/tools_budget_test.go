@@ -161,3 +161,21 @@ func TestFundingTaxReserveAndBudgetReportTools(t *testing.T) {
 	}
 	s.mustCall("budget_config_set", map[string]any{"own_transfer_label_id": nil})
 }
+
+func TestTaxReserveCurrencyChangeRequiresRestatedAmounts(t *testing.T) {
+	t.Parallel()
+	s := newTestSession(t)
+	s.initialize(LatestProtocolVersion)
+
+	s.mustCall("tax_reserve_config_set", map[string]any{"currency": "EUR", "monthly_set_aside": "500.00", "start_month": "2026-01", "opening_balance": "900.00", "opening_date": "2026-02-28"})
+	s.mustCall("tax_payment_add", map[string]any{"amount": "100.00", "date": "2026-03-20"})
+	s.mustFail("tax_reserve_config_set", map[string]any{"currency": "USD", "monthly_set_aside": "500.00"}, "INVALID_ARGUMENT")
+	isError, envelope := s.call("tax_reserve_config_set", map[string]any{"currency": "USD", "monthly_set_aside": "600.00", "opening_balance": nil, "opening_date": nil})
+	if isError {
+		t.Fatalf("restated currency change failed: %v", envelope["error"])
+	}
+	warnings := envelope["warnings"].([]any)
+	if len(warnings) != 1 || mustObject(t, warnings[0])["code"] != "TAX_RESERVE_CURRENCY_CHANGED" {
+		t.Fatalf("expected currency change warning for the EUR payment: %v", warnings)
+	}
+}
