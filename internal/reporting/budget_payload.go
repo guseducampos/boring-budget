@@ -31,8 +31,14 @@ type BudgetReportDetails struct {
 }
 
 type BudgetReportTaxReserve struct {
-	AsOfDate                  string  `json:"as_of_date"`
-	BalanceMajor              string  `json:"balance_major"`
+	AsOfDate string `json:"as_of_date"`
+	// Tracked/Status: "not_tracked" when the month ends before TrackedFrom
+	// (the reserve did not exist yet); then BalanceMajor is null and there
+	// is no shortfall.
+	Tracked                   bool    `json:"tracked"`
+	Status                    string  `json:"status"`
+	TrackedFrom               string  `json:"tracked_from"`
+	BalanceMajor              *string `json:"balance_major"`
 	OpeningDate               *string `json:"opening_date"`
 	OpeningBalanceMajor       string  `json:"opening_balance_major"`
 	MonthsAccrued             int64   `json:"months_accrued"`
@@ -117,7 +123,9 @@ func BuildBudgetReportPayload(report domain.BudgetMonthlyReport) (BudgetReportPa
 	if tr := report.TaxReserve; tr != nil {
 		trPayload := &BudgetReportTaxReserve{
 			AsOfDate:            tr.AsOfDate,
-			BalanceMajor:        major(tr.BalanceMinor),
+			Tracked:             tr.Tracked,
+			Status:              tr.Status,
+			TrackedFrom:         tr.TrackedFrom,
 			OpeningDate:         tr.OpeningDate,
 			OpeningBalanceMajor: major(tr.OpeningBalanceMinor),
 			MonthsAccrued:       tr.MonthsAccrued,
@@ -127,6 +135,10 @@ func BuildBudgetReportPayload(report domain.BudgetMonthlyReport) (BudgetReportPa
 			NextDueDate:         tr.NextDueDate,
 			Shortfall:           tr.Shortfall,
 			ShortfallMajor:      major(tr.ShortfallMinor),
+		}
+		if tr.BalanceMinor != nil {
+			balance := major(*tr.BalanceMinor)
+			trPayload.BalanceMajor = &balance
 		}
 		if tr.ProjectedNextPaymentMinor != nil {
 			projected := major(*tr.ProjectedNextPaymentMinor)

@@ -65,7 +65,10 @@
       "projection_source": "last_payment",
       "set_aside_total_major": "500.00",
       "shortfall": true,
-      "shortfall_major": "730.00"
+      "shortfall_major": "730.00",
+      "status": "tracked",
+      "tracked": true,
+      "tracked_from": "2026-02-28"
     },
     "to_utc": "2026-03-31T23:59:59.999999999Z"
   },

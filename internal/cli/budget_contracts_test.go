@@ -59,4 +59,12 @@ func TestJSONContractsGoldenBudgetModel(t *testing.T) {
 		raw := executeBudgetSurfaceRaw(t, db, NewBudgetCmd, output.FormatJSON, []string{"report", "--month", "2026-03"})
 		assertJSONContractGolden(t, "budget_report.golden.json", raw)
 	})
+
+	t.Run("budget_report_pre_opening", func(t *testing.T) {
+		db := newCLITestDB(t)
+		t.Cleanup(func() { _ = db.Close() })
+		seedPreOpeningScenario(t, db)
+		raw := executeBudgetSurfaceRaw(t, db, NewBudgetCmd, output.FormatJSON, []string{"report", "--month", "2026-02"})
+		assertJSONContractGolden(t, "budget_report_pre_opening.golden.json", raw)
+	})
 }

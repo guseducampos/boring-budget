@@ -35,7 +35,10 @@
       "projection_source": "last_payment",
       "set_aside_total_minor": 50000,
       "shortfall": true,
-      "shortfall_minor": 73000
+      "shortfall_minor": 73000,
+      "status": "tracked",
+      "tracked": true,
+      "tracked_from": "2026-02-28"
     }
   },
   "error": null,

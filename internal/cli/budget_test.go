@@ -374,3 +374,103 @@ func TestTaxReserveCommands(t *testing.T) {
 		t.Fatalf("deleted payment should no longer count: %v", status)
 	}
 }
+
+// seedPreOpeningScenario: synthetic reserve opening on 2026-03-15 with a
+// tax payment in February, before the reserve existed.
+func seedPreOpeningScenario(t *testing.T, db *sql.DB) {
+	t.Helper()
+	taxCategory := insertTestCategory(t, db, "Taxes")
+	mustOK(t, taxJSON(t, db, "config", "set",
+		"--currency", "EUR",
+		"--monthly-set-aside", "500.00",
+		"--start-month", "2026-01",
+		"--opening-balance", "300.00",
+		"--opening-date", "2026-03-15",
+		"--category-id", int64ToString(taxCategory),
+		"--due-dates", "01-20,04-20,07-20,10-20",
+	))
+	mustOK(t, entryJSON(t, db, "add", "--type", "income", "--amount", "2000.00", "--currency", "EUR", "--date", "2026-02-01"))
+	mustOK(t, entryJSON(t, db, "add", "--type", "expense", "--amount", "1200.00", "--currency", "EUR", "--date", "2026-02-10", "--category-id", int64ToString(taxCategory)))
+	mustOK(t, entryJSON(t, db, "add", "--type", "expense", "--amount", "1000.00", "--currency", "EUR", "--date", "2026-04-20", "--category-id", int64ToString(taxCategory)))
+}
+
+func TestBudgetReportBeforeTaxReserveOpening(t *testing.T) {
+	t.Parallel()
+
+	db := newCLITestDB(t)
+	t.Cleanup(func() { _ = db.Close() })
+	seedPreOpeningScenario(t, db)
+
+	payload := budgetJSON(t, db, "report", "--month", "2026-02")
+	data := mustOK(t, payload)
+	if warnings := mustAnySlice(t, payload["warnings"]); len(warnings) != 0 {
+		t.Fatalf("pre-opening month must not warn, got %v", warnings)
+	}
+	reserve := mustMap(t, data["tax_reserve"])
+	if reserve["tracked"] != false || reserve["status"] != "not_tracked" || reserve["tracked_from"] != "2026-03-15" {
+		t.Fatalf("expected not_tracked reserve, got %v", reserve)
+	}
+	if value, ok := reserve["balance_major"]; !ok || value != nil {
+		t.Fatalf("balance_major must be present and null, got %v", reserve)
+	}
+	if reserve["shortfall"] != false {
+		t.Fatalf("no shortfall before the opening, got %v", reserve)
+	}
+	// The payment still shows in the month, as before.
+	if details := mustMap(t, data["details"]); details["tax_payments_major"] != "1200.00" {
+		t.Fatalf("tax payment should still be reported, got %v", details)
+	}
+
+	text := executeBudgetSurfaceRaw(t, db, NewBudgetCmd, output.FormatHuman, []string{"report", "--month", "2026-02"})
+	if !strings.Contains(text, "not tracked (reserve opens 2026-03-15)") || strings.Contains(text, "SHORTFALL") || strings.Contains(text, "warning[") {
+		t.Fatalf("unexpected text output:\n%s", text)
+	}
+
+	// Opening month: tracked from the opening balance; the earlier payment
+	// still drives the projection, so a real shortfall warns.
+	payload = budgetJSON(t, db, "report", "--month", "2026-03")
+	reserve = mustMap(t, mustOK(t, payload)["tax_reserve"])
+	if reserve["tracked"] != true || reserve["status"] != "tracked" || reserve["balance_major"] != "300.00" || reserve["shortfall_major"] != "900.00" {
+		t.Fatalf("unexpected opening-month reserve %v", reserve)
+	}
+	if warnings := mustAnySlice(t, payload["warnings"]); len(warnings) != 1 {
+		t.Fatalf("expected the shortfall warning in the opening month, got %v", warnings)
+	}
+
+	// tax-reserve show: the day before the opening is not tracked, the opening day is.
+	show := mustOK(t, taxJSON(t, db, "show", "--as-of", "2026-03-14"))
+	status := mustMap(t, show["status"])
+	if status["tracked"] != false || status["balance_minor"] != nil || status["shortfall"] != false {
+		t.Fatalf("expected not_tracked status, got %v", status)
+	}
+	show = mustOK(t, taxJSON(t, db, "show", "--as-of", "2026-03-15"))
+	status = mustMap(t, show["status"])
+	if status["tracked"] != true || status["balance_minor"] != float64(30000) {
+		t.Fatalf("expected tracked status on the opening day, got %v", status)
+	}
+}
+
+func TestBudgetReportBeforeStartMonthWithoutOpening(t *testing.T) {
+	t.Parallel()
+
+	db := newCLITestDB(t)
+	t.Cleanup(func() { _ = db.Close() })
+	taxCategory := insertTestCategory(t, db, "Taxes")
+	mustOK(t, taxJSON(t, db, "config", "set", "--currency", "EUR", "--monthly-set-aside", "500.00", "--start-month", "2026-03", "--category-id", int64ToString(taxCategory)))
+	mustOK(t, entryJSON(t, db, "add", "--type", "expense", "--amount", "800.00", "--currency", "EUR", "--date", "2026-02-10", "--category-id", int64ToString(taxCategory)))
+
+	payload := budgetJSON(t, db, "report", "--month", "2026-02")
+	reserve := mustMap(t, mustOK(t, payload)["tax_reserve"])
+	if reserve["status"] != "not_tracked" || reserve["tracked_from"] != "2026-03-01" || reserve["balance_major"] != nil {
+		t.Fatalf("expected not_tracked before start_month, got %v", reserve)
+	}
+	if warnings := mustAnySlice(t, payload["warnings"]); len(warnings) != 0 {
+		t.Fatalf("no warning before start_month, got %v", warnings)
+	}
+
+	payload = budgetJSON(t, db, "report", "--month", "2026-03")
+	reserve = mustMap(t, mustOK(t, payload)["tax_reserve"])
+	if reserve["status"] != "tracked" || reserve["balance_major"] != "500.00" || reserve["shortfall_major"] != "300.00" {
+		t.Fatalf("unexpected start-month reserve %v", reserve)
+	}
+}

@@ -1,0 +1,54 @@
+{
+  "data": {
+    "currency_code": "EUR",
+    "details": {
+      "other_currency_entry_count": 0,
+      "other_currency_movement_count": 0,
+      "own_transfers": {
+        "count": 0,
+        "expense_major": "0.00",
+        "income_major": "0.00"
+      },
+      "savings_external_deposits_major": "0.00",
+      "savings_funded_expenses_major": "0.00",
+      "savings_withdrawals_major": "0.00",
+      "tax_payments_major": "1200.00",
+      "total_spend_major": "0.00"
+    },
+    "from_utc": "2026-02-01T00:00:00Z",
+    "month": "2026-02",
+    "savings_accounts": [],
+    "summary": {
+      "expenses_major": "0.00",
+      "free_major": "1500.00",
+      "income_major": "2000.00",
+      "tax_set_aside_major": "500.00",
+      "to_savings_major": "0.00"
+    },
+    "tax_reserve": {
+      "as_of_date": "2026-02-28",
+      "balance_major": null,
+      "months_accrued": 0,
+      "next_due_date": "2026-04-20",
+      "opening_balance_major": "0.00",
+      "opening_date": "2026-03-15",
+      "payments_total_major": "0.00",
+      "projected_next_payment_major": "1200.00",
+      "projection_source": "last_payment",
+      "set_aside_total_major": "0.00",
+      "shortfall": false,
+      "shortfall_major": "0.00",
+      "status": "not_tracked",
+      "tracked": false,
+      "tracked_from": "2026-03-15"
+    },
+    "to_utc": "2026-02-28T23:59:59.999999999Z"
+  },
+  "error": null,
+  "meta": {
+    "api_version": "v1",
+    "timestamp_utc": "<timestamp_utc>"
+  },
+  "ok": true,
+  "warnings": []
+}

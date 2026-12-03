@@ -179,3 +179,37 @@ func TestTaxReserveCurrencyChangeRequiresRestatedAmounts(t *testing.T) {
 		t.Fatalf("expected currency change warning for the EUR payment: %v", warnings)
 	}
 }
+
+func TestBudgetReportToolBeforeTaxReserveOpening(t *testing.T) {
+	t.Parallel()
+	s := newTestSession(t)
+	s.initialize(LatestProtocolVersion)
+
+	category := mustObject(t, s.mustCall("category_add", map[string]any{"name": "Taxes"})["category"])["id"]
+	s.mustCall("tax_reserve_config_set", map[string]any{
+		"currency": "EUR", "monthly_set_aside": "500.00", "start_month": "2026-01",
+		"opening_balance": "300.00", "opening_date": "2026-03-15", "category_id": category,
+	})
+	s.mustCall("entry_add", map[string]any{"type": "expense", "amount": "1200.00", "currency": "EUR", "date": "2026-02-10", "category_id": category})
+
+	isError, envelope := s.call("report_budget", map[string]any{"month": "2026-02"})
+	if isError {
+		t.Fatalf("report_budget failed: %v", envelope["error"])
+	}
+	reserve := mustObject(t, mustObject(t, envelope["data"])["tax_reserve"])
+	if reserve["status"] != "not_tracked" || reserve["tracked"] != false || reserve["tracked_from"] != "2026-03-15" || reserve["balance_major"] != nil || reserve["shortfall"] != false {
+		t.Fatalf("expected not_tracked reserve: %v", reserve)
+	}
+	if warnings := envelope["warnings"].([]any); len(warnings) != 0 {
+		t.Fatalf("pre-opening month must not warn: %v", warnings)
+	}
+
+	status := mustObject(t, s.mustCall("tax_reserve_show", map[string]any{"as_of": "2026-03-14"})["status"])
+	if status["status"] != "not_tracked" || status["balance_minor"] != nil {
+		t.Fatalf("expected not_tracked status: %v", status)
+	}
+	status = mustObject(t, s.mustCall("tax_reserve_show", map[string]any{"as_of": "2026-03-15"})["status"])
+	if status["status"] != "tracked" || status["balance_minor"].(float64) != 30000 || status["shortfall"] != true {
+		t.Fatalf("expected tracked status with a real shortfall on the opening day: %v", status)
+	}
+}

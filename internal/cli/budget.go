@@ -130,7 +130,11 @@ func writeBudgetReportText(w io.Writer, p reporting.BudgetReportPayload, warning
 	}
 	if tr := p.TaxReserve; tr != nil {
 		fmt.Fprintf(&b, "Tax reserve (as of %s)\n", tr.AsOfDate)
-		row("Balance", tr.BalanceMajor)
+		if tr.Tracked && tr.BalanceMajor != nil {
+			row("Balance", *tr.BalanceMajor)
+		} else {
+			row("Balance", "not tracked (reserve opens "+tr.TrackedFrom+")")
+		}
 		if tr.ProjectedNextPaymentMajor != nil {
 			row("Projected next payment", *tr.ProjectedNextPaymentMajor)
 		}

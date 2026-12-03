@@ -70,7 +70,7 @@ func TestComputeTaxReserveWithoutOpening(t *testing.T) {
 	if status.MonthsAccrued != 5 || status.SetAsideTotalMinor != 250000 {
 		t.Fatalf("unexpected accrual %+v", status)
 	}
-	if status.PaymentsTotalMinor != 90000 || status.BalanceMinor != 160000 {
+	if status.PaymentsTotalMinor != 90000 || status.BalanceMinor == nil || *status.BalanceMinor != 160000 {
 		t.Fatalf("unexpected balance %+v", status)
 	}
 	if status.ProjectedNextPaymentMinor == nil || *status.ProjectedNextPaymentMinor != 110000 || *status.ProjectionSource != TaxProjectionSourceLastPayment {
@@ -107,8 +107,8 @@ func TestComputeTaxReserveOpeningCutOffAndShortfall(t *testing.T) {
 	if status.PaymentsTotalMinor != 70000 || len(status.Payments) != 1 {
 		t.Fatalf("only the payment after the opening date should count, got %+v", status)
 	}
-	if status.BalanceMinor != 30000+50000-70000 {
-		t.Fatalf("unexpected balance %d", status.BalanceMinor)
+	if status.BalanceMinor == nil || *status.BalanceMinor != 30000+50000-70000 {
+		t.Fatalf("unexpected balance %v", status.BalanceMinor)
 	}
 	// Last payment (70000) > balance (10000): shortfall.
 	if !status.Shortfall || status.ShortfallMinor != 60000 {
@@ -130,6 +130,165 @@ func TestComputeTaxReserveOpeningCutOffAndShortfall(t *testing.T) {
 	}
 	if status.Shortfall || *status.ProjectionSource != TaxProjectionSourceEstimate {
 		t.Fatalf("configured estimate should drive the projection, got %+v", status)
+	}
+}
+
+// Synthetic opening: 2026-03-15 with 300.00, set-aside 500.00/month from
+// 2026-01, one payment before the opening that would drive a shortfall.
+func preOpeningFixture() (TaxReserveSettings, []TaxPaymentItem) {
+	settings := taxSettings()
+	settings.OpeningDate = strPtr("2026-03-15")
+	settings.OpeningBalanceMinor = i64Ptr(30000)
+	items := []TaxPaymentItem{
+		{Source: TaxPaymentSourceEntry, ID: 1, AmountMinor: 120000, DateUTC: "2026-01-20T00:00:00Z"},
+		{Source: TaxPaymentSourceEntry, ID: 2, AmountMinor: 100000, DateUTC: "2026-04-20T00:00:00Z"},
+	}
+	return settings, items
+}
+
+func assertNotTracked(t *testing.T, status TaxReserveStatus, trackedFrom string) {
+	t.Helper()
+	if status.Tracked || status.Status != TaxReserveStatusNotTracked || status.TrackedFrom != trackedFrom {
+		t.Fatalf("expected not_tracked from %s, got %+v", trackedFrom, status)
+	}
+	if status.BalanceMinor != nil {
+		t.Fatalf("not_tracked balance must be nil, got %d", *status.BalanceMinor)
+	}
+	if status.Shortfall || status.ShortfallMinor != 0 || status.PaymentsTotalMinor != 0 || len(status.Payments) != 0 || status.MonthsAccrued != 0 {
+		t.Fatalf("not_tracked must count nothing and raise no shortfall, got %+v", status)
+	}
+	if _, ok := TaxReserveShortfallWarning(status); ok {
+		t.Fatalf("not_tracked must not produce a shortfall warning")
+	}
+}
+
+func assertTracked(t *testing.T, status TaxReserveStatus, balance int64) {
+	t.Helper()
+	if !status.Tracked || status.Status != TaxReserveStatusTracked {
+		t.Fatalf("expected tracked, got %+v", status)
+	}
+	if status.BalanceMinor == nil || *status.BalanceMinor != balance {
+		t.Fatalf("expected balance %d, got %v", balance, status.BalanceMinor)
+	}
+}
+
+func TestComputeTaxReserveBeforeOpeningIsNotTracked(t *testing.T) {
+	t.Parallel()
+
+	settings, items := preOpeningFixture()
+	for _, asOf := range []string{
+		"2026-01-31T23:59:59.999999999Z", // month before the opening, after a payment
+		"2026-02-28T23:59:59.999999999Z", // last month entirely before the opening
+		"2026-03-14T23:59:59.999999999Z", // day before the opening, end of day
+	} {
+		status, err := ComputeTaxReserveStatus(settings, items, mustTime(t, asOf))
+		if err != nil {
+			t.Fatalf("compute %s: %v", asOf, err)
+		}
+		assertNotTracked(t, status, "2026-03-15")
+		// The projection is still informative, it just does not warn.
+		if status.ProjectedNextPaymentMinor == nil || *status.ProjectedNextPaymentMinor != 120000 {
+			t.Fatalf("projection should still be reported at %s, got %+v", asOf, status)
+		}
+	}
+}
+
+func TestComputeTaxReserveOpeningBoundary(t *testing.T) {
+	t.Parallel()
+
+	settings, items := preOpeningFixture()
+	cases := []struct {
+		asOf    string
+		balance int64
+	}{
+		{"2026-03-15T00:00:00Z", 30000},                            // first instant of the opening day
+		{"2026-03-15T23:59:59.999999999Z", 30000},                  // end of the opening day
+		{"2026-03-31T23:59:59.999999999Z", 30000},                  // end of the opening month: opening balance, no accrual
+		{"2026-04-30T23:59:59.999999999Z", 30000 + 50000 - 100000}, // next month as before
+	}
+	for _, tc := range cases {
+		status, err := ComputeTaxReserveStatus(settings, items, mustTime(t, tc.asOf))
+		if err != nil {
+			t.Fatalf("compute %s: %v", tc.asOf, err)
+		}
+		assertTracked(t, status, tc.balance)
+		if status.TrackedFrom != "2026-03-15" {
+			t.Fatalf("unexpected tracked_from %s", status.TrackedFrom)
+		}
+	}
+
+	// Opening month (end of March): last payment 1200.00 > 300.00, a real shortfall still warns.
+	status, err := ComputeTaxReserveStatus(settings, items, mustTime(t, "2026-03-31T23:59:59.999999999Z"))
+	if err != nil {
+		t.Fatalf("compute: %v", err)
+	}
+	if !status.Shortfall || status.ShortfallMinor != 90000 {
+		t.Fatalf("expected shortfall 90000 in the opening month, got %+v", status)
+	}
+	if _, ok := TaxReserveShortfallWarning(status); !ok {
+		t.Fatalf("expected shortfall warning in the opening month")
+	}
+	// April: balance -200.00 vs projection 1000.00: shortfall 1200.00.
+	status, err = ComputeTaxReserveStatus(settings, items, mustTime(t, "2026-04-30T23:59:59.999999999Z"))
+	if err != nil {
+		t.Fatalf("compute: %v", err)
+	}
+	if !status.Shortfall || status.ShortfallMinor != 120000 {
+		t.Fatalf("expected shortfall 120000 after the opening, got %+v", status)
+	}
+
+	// Opening on the first day of a month: the previous month is entirely before it.
+	settings.OpeningDate = strPtr("2026-03-01")
+	status, err = ComputeTaxReserveStatus(settings, items, mustTime(t, "2026-02-28T23:59:59.999999999Z"))
+	if err != nil {
+		t.Fatalf("compute: %v", err)
+	}
+	assertNotTracked(t, status, "2026-03-01")
+	status, err = ComputeTaxReserveStatus(settings, items, mustTime(t, "2026-03-01T00:00:00Z"))
+	if err != nil {
+		t.Fatalf("compute: %v", err)
+	}
+	assertTracked(t, status, 30000)
+
+	// Opening on the last day of a month: that whole month is tracked.
+	settings.OpeningDate = strPtr("2026-03-31")
+	status, err = ComputeTaxReserveStatus(settings, items, mustTime(t, "2026-03-31T23:59:59.999999999Z"))
+	if err != nil {
+		t.Fatalf("compute: %v", err)
+	}
+	assertTracked(t, status, 30000)
+	status, err = ComputeTaxReserveStatus(settings, items, mustTime(t, "2026-03-30T23:59:59.999999999Z"))
+	if err != nil {
+		t.Fatalf("compute: %v", err)
+	}
+	assertNotTracked(t, status, "2026-03-31")
+}
+
+func TestComputeTaxReserveWithoutOpeningBeforeStartMonth(t *testing.T) {
+	t.Parallel()
+
+	settings := taxSettings() // start_month 2026-01, no opening
+	items := []TaxPaymentItem{
+		{Source: TaxPaymentSourceEntry, ID: 1, AmountMinor: 90000, DateUTC: "2025-11-20T00:00:00Z"},
+	}
+	status, err := ComputeTaxReserveStatus(settings, items, mustTime(t, "2025-12-31T23:59:59.999999999Z"))
+	if err != nil {
+		t.Fatalf("compute: %v", err)
+	}
+	assertNotTracked(t, status, "2026-01-01")
+
+	// First instant of start_month: tracked, one month accrued, the old payment ignored.
+	status, err = ComputeTaxReserveStatus(settings, items, mustTime(t, "2026-01-01T00:00:00Z"))
+	if err != nil {
+		t.Fatalf("compute: %v", err)
+	}
+	assertTracked(t, status, 50000)
+	if status.TrackedFrom != "2026-01-01" || status.MonthsAccrued != 1 {
+		t.Fatalf("unexpected status %+v", status)
+	}
+	// Real shortfall still warns without an opening: 900.00 > 500.00.
+	if !status.Shortfall || status.ShortfallMinor != 40000 {
+		t.Fatalf("expected shortfall 40000, got %+v", status)
 	}
 }
 

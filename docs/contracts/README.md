@@ -64,5 +64,6 @@ Rules:
 - `entry-savings-funding-set.json`: `entry savings-funding set --output json`.
 - `tax-reserve-show.json`: `tax-reserve show --as-of ... --output json` with `TAX_RESERVE_SHORTFALL` warning.
 - `budget-report.json`: `budget report --month ... --output json` (report contract: `*_major` only).
+- `budget-report-pre-opening.json`: `budget report` for a month that ends before the tax reserve opening date (`tax_reserve.status: "not_tracked"`, `balance_major: null`, no warning).
 - `errors.md`: stable error and warning code catalog.
 - `exit-codes.md`: stable CLI exit-code table.

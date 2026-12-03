@@ -14,6 +14,13 @@ const (
 	TaxProjectionSourceEstimate    = "estimate"
 	TaxProjectionSourceLastPayment = "last_payment"
 
+	// TaxReserveStatusTracked: the reserve existed on the as-of date.
+	TaxReserveStatusTracked = "tracked"
+	// TaxReserveStatusNotTracked: the as-of date is before the reserve was
+	// tracked (before the opening date, or before start_month without an
+	// opening), so it has no balance and never raises a shortfall.
+	TaxReserveStatusNotTracked = "not_tracked"
+
 	WarningCodeTaxReserveShortfall       = "TAX_RESERVE_SHORTFALL"
 	WarningCodeTaxReserveCurrencyChanged = "TAX_RESERVE_CURRENCY_CHANGED"
 )
@@ -76,7 +83,15 @@ type TaxPaymentItem struct {
 }
 
 type TaxReserveStatus struct {
-	AsOfDate                  string           `json:"as_of_date"`
+	AsOfDate string `json:"as_of_date"`
+	// Tracked is false (Status "not_tracked") when AsOfDate is before
+	// TrackedFrom: the reserve did not exist yet, BalanceMinor is null and no
+	// shortfall is computed.
+	Tracked bool   `json:"tracked"`
+	Status  string `json:"status"`
+	// TrackedFrom is the first day the reserve is tracked: the opening date
+	// when an opening is configured, else the first day of start_month.
+	TrackedFrom               string           `json:"tracked_from"`
 	CurrencyCode              string           `json:"currency_code"`
 	MonthlySetAsideMinor      int64            `json:"monthly_set_aside_minor"`
 	OpeningDate               *string          `json:"opening_date"`
@@ -85,7 +100,7 @@ type TaxReserveStatus struct {
 	MonthsAccrued             int64            `json:"months_accrued"`
 	SetAsideTotalMinor        int64            `json:"set_aside_total_minor"`
 	PaymentsTotalMinor        int64            `json:"payments_total_minor"`
-	BalanceMinor              int64            `json:"balance_minor"`
+	BalanceMinor              *int64           `json:"balance_minor"`
 	ProjectedNextPaymentMinor *int64           `json:"projected_next_payment_minor"`
 	ProjectionSource          *string          `json:"projection_source"`
 	NextDueDate               *string          `json:"next_due_date"`
@@ -221,6 +236,11 @@ func TaxSetAsideForMonth(settings TaxReserveSettings, monthKey string) int64 {
 // count. Without an opening, months accrue from start_month and payments
 // dated from the first day of start_month count. Months accrue through the
 // asOf month inclusive.
+//
+// The reserve is tracked from the opening date (any time on that UTC day) or,
+// without an opening, from the first day of start_month. Before that the
+// status is not_tracked: balance is nil, nothing is counted and there is no
+// shortfall (the projection and next due date are still reported).
 func ComputeTaxReserveStatus(settings TaxReserveSettings, items []TaxPaymentItem, asOfUTC time.Time) (TaxReserveStatus, error) {
 	asOfUTC = asOfUTC.UTC()
 	status := TaxReserveStatus{
@@ -236,6 +256,7 @@ func ComputeTaxReserveStatus(settings TaxReserveSettings, items []TaxPaymentItem
 		return TaxReserveStatus{}, ErrInvalidMonthKey
 	}
 	firstAccrual := startMonth
+	trackedFrom := startMonth
 	hasOpening := settings.OpeningDate != nil && settings.OpeningBalanceMinor != nil
 	openingDate := ""
 	if hasOpening {
@@ -251,8 +272,15 @@ func ComputeTaxReserveStatus(settings TaxReserveSettings, items []TaxPaymentItem
 		if !openingDay.After(asOfUTC) {
 			status.OpeningBalanceMinor = *settings.OpeningBalanceMinor
 		}
+		trackedFrom = openingDay
 	}
 	status.FirstAccrualMonth = firstAccrual.Format("2006-01")
+	status.TrackedFrom = trackedFrom.Format("2006-01-02")
+	status.Tracked = !trackedFrom.After(asOfUTC)
+	status.Status = TaxReserveStatusTracked
+	if !status.Tracked {
+		status.Status = TaxReserveStatusNotTracked
+	}
 
 	asOfMonth := time.Date(asOfUTC.Year(), asOfUTC.Month(), 1, 0, 0, 0, 0, time.UTC)
 	if !asOfMonth.Before(firstAccrual) {
@@ -304,7 +332,10 @@ func ComputeTaxReserveStatus(settings TaxReserveSettings, items []TaxPaymentItem
 		status.Payments = append(status.Payments, item)
 	}
 
-	status.BalanceMinor = status.OpeningBalanceMinor + status.SetAsideTotalMinor - status.PaymentsTotalMinor
+	if status.Tracked {
+		balance := status.OpeningBalanceMinor + status.SetAsideTotalMinor - status.PaymentsTotalMinor
+		status.BalanceMinor = &balance
+	}
 
 	if settings.NextPaymentEstimateMinor != nil {
 		projected := *settings.NextPaymentEstimateMinor
@@ -322,9 +353,9 @@ func ComputeTaxReserveStatus(settings TaxReserveSettings, items []TaxPaymentItem
 		status.NextDueDate = &due
 	}
 
-	if status.ProjectedNextPaymentMinor != nil && *status.ProjectedNextPaymentMinor > status.BalanceMinor {
+	if status.BalanceMinor != nil && status.ProjectedNextPaymentMinor != nil && *status.ProjectedNextPaymentMinor > *status.BalanceMinor {
 		status.Shortfall = true
-		status.ShortfallMinor = *status.ProjectedNextPaymentMinor - status.BalanceMinor
+		status.ShortfallMinor = *status.ProjectedNextPaymentMinor - *status.BalanceMinor
 	}
 
 	return status, nil
@@ -333,10 +364,10 @@ func ComputeTaxReserveStatus(settings TaxReserveSettings, items []TaxPaymentItem
 // TaxReserveShortfallWarning builds the warning emitted when the projected
 // next payment exceeds the reserve balance.
 func TaxReserveShortfallWarning(status TaxReserveStatus) (Warning, bool) {
-	if !status.Shortfall || status.ProjectedNextPaymentMinor == nil {
+	if !status.Tracked || !status.Shortfall || status.ProjectedNextPaymentMinor == nil || status.BalanceMinor == nil {
 		return Warning{}, false
 	}
-	balance, _ := FormatMinorToMajorString(status.BalanceMinor, status.CurrencyCode)
+	balance, _ := FormatMinorToMajorString(*status.BalanceMinor, status.CurrencyCode)
 	projected, _ := FormatMinorToMajorString(*status.ProjectedNextPaymentMinor, status.CurrencyCode)
 	shortfall, _ := FormatMinorToMajorString(status.ShortfallMinor, status.CurrencyCode)
 	details := map[string]any{
