@@ -2,6 +2,7 @@ package cli
 
 import (
 	"database/sql"
+	"regexp"
 	"testing"
 
 	"boring-budget/internal/cli/output"
@@ -95,10 +96,34 @@ func TestTaxReserveExtraPaymentCategoryFromMonth(t *testing.T) {
 		t.Fatalf("April tax payments should be 285.00, got %v", aprilDetails["tax_payments_major"])
 	}
 	reserve := mustMap(t, aprilData["tax_reserve"])
-	if len(mustAnySlice(t, reserve["extra_payment_categories"])) != 1 {
-		t.Fatalf("report tax_reserve should echo extra categories: %v", reserve)
+	if _, ok := reserve["extra_payment_categories"]; ok {
+		t.Fatalf("the report never echoes the categories (tax-reserve show does): %v", reserve)
 	}
 }
+
+// TestBudgetReportUnchangedByExtraCategoryBeforeFromMonth: the report JSON of
+// a month before from_month is byte-identical before and after an extra
+// payment category is configured (the report never echoes the categories).
+func TestBudgetReportUnchangedByExtraCategoryBeforeFromMonth(t *testing.T) {
+	t.Parallel()
+
+	db := newCLITestDB(t)
+	t.Cleanup(func() { _ = db.Close() })
+	extra := seedExtraCategoryScenario(t, db)
+	args := []string{"report", "--month", "2026-03"}
+	before := stripTimestamp(executeBudgetSurfaceRaw(t, db, NewBudgetCmd, output.FormatJSON, args))
+	mustOK(t, taxJSON(t, db, "config", "set", "--extra-payment-category", int64ToString(extra)+"@2026-04"))
+	after := stripTimestamp(executeBudgetSurfaceRaw(t, db, NewBudgetCmd, output.FormatJSON, args))
+	if before != after {
+		t.Fatalf("March report changed after configuring an April extra category:\nbefore %s\nafter  %s", before, after)
+	}
+}
+
+func stripTimestamp(raw string) string {
+	return timestampRE.ReplaceAllString(raw, `"timestamp_utc": "<ts>"`)
+}
+
+var timestampRE = regexp.MustCompile(`"timestamp_utc":\s*"[^"]*"`)
 
 func TestTaxReserveExtraPaymentCategoryValidation(t *testing.T) {
 	t.Parallel()

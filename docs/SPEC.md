@@ -289,9 +289,11 @@ Rules:
 - Projection: `next_payment_estimate_minor` when configured, else the most recent positive payment up to T in the
   payment category or a manual record (extra-category payments reduce the balance but never become the projection).
 - With no extra payment categories, every output is unchanged (the settings, the status and the report omit the new
-  keys). With extra categories, the settings and the status carry `extra_payment_categories`, the status and the
-  report's `tax_reserve` echo `payment_category_id` and `extra_payment_categories`, and entry payments carry
-  `category_id`.
+  keys). With extra categories, the settings and the status carry `extra_payment_categories`, the status echoes
+  `payment_category_id`, and entry payments carry `category_id`; the monthly report never echoes them (a month before
+  every `from_month` reports byte for byte as without extra categories).
+- Months are UTC calendar months: an entry dated 2026-12-31T23:30:00Z is in December even where local time is
+  already January.
   `next_due_date` = first configured due date on or after T. When the projection exceeds the balance a
   `TAX_RESERVE_SHORTFALL` warning is emitted (details in `*_major`).
 - Changing the currency of an existing reserve requires restating its amounts in the same call: the monthly set-aside,
