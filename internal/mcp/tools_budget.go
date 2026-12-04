@@ -199,7 +199,7 @@ func registerBudgetTools(r *Registry) {
 		Tool{
 			Name:        "tax_reserve_show",
 			Title:       "Tax reserve status",
-			Description: "Tax reserve balance (opening + monthly set-aside - payments + refunds), projected next payment, next due date and TAX_RESERVE_SHORTFALL warning. Before the reserve is tracked (as_of before opening_date, or before start_month without an opening) status is \"not_tracked\" (tracked: false, tracked_from = first tracked day): balance_minor is null and there is no shortfall. Mirrors `tax-reserve show`.",
+			Description: "Tax reserve balance (opening + monthly set-aside - payments + refunds), projected next payment, next due date and TAX_RESERVE_SHORTFALL warning. Payments are entries in the payment category (with the label filter), entries in each extra payment category dated in its from_month or later, and manual records; with extra categories configured, entry payments carry category_id and the status echoes payment_category_id and extra_payment_categories. Before the reserve is tracked (as_of before opening_date, or before start_month without an opening) status is \"not_tracked\" (tracked: false, tracked_from = first tracked day): balance_minor is null and there is no shortfall. Mirrors `tax-reserve show`.",
 			InputSchema: objectSchema(map[string]Schema{
 				"as_of": dateSchema("Status date; a bare date means end of that UTC day. Default now"),
 			}),
@@ -217,7 +217,7 @@ func registerBudgetTools(r *Registry) {
 		Tool{
 			Name:        "tax_reserve_config_set",
 			Title:       "Configure tax reserve",
-			Description: "Create or update the tax reserve configuration; only given fields change, null clears optional fields. First call needs monthly_set_aside and start_month. Mirrors `tax-reserve config set`.",
+			Description: "Create or update the tax reserve configuration; only given fields change, null clears optional fields. First call needs monthly_set_aside and start_month. extra_payment_categories adds more payment categories, each counted from an optional from_month (e.g. a second tax that the reserve starts paying in a later month); it replaces the whole list. Mirrors `tax-reserve config set`.",
 			InputSchema: objectSchema(map[string]Schema{
 				"currency":              currencySchema("Reserve currency (default: settings default currency)."),
 				"monthly_set_aside":     amountSchema("Amount set aside each calendar month, major units."),
@@ -228,6 +228,15 @@ func registerBudgetTools(r *Registry) {
 				"label_id":              nullableIDSchema("Label an entry must also carry to count as a tax payment, or null."),
 				"due_dates":             Schema{"type": "array", "items": Schema{"type": "string", "pattern": `^[0-9]{2}-[0-9]{2}$`}, "maxItems": 24, "description": "Payment due dates as MM-DD; [] clears."},
 				"next_payment_estimate": nullableAmountSchema("Projected next payment in major units, or null to use the last payment."),
+				"extra_payment_categories": Schema{
+					"type":     "array",
+					"maxItems": 16,
+					"items": objectSchema(map[string]Schema{
+						"category_id": idSchema("Extra category whose entries are tax payments (income = refund); the label filter does not apply."),
+						"from_month":  Schema{"type": []string{"string", "null"}, "pattern": monthPattern, "description": "First month (YYYY-MM, UTC) whose entries count; null = every month the reserve counts."},
+					}, "category_id"),
+					"description": "Replaces the extra payment categories; [] clears. Omit to keep them.",
+				},
 			}),
 			Annotations: additiveWrite(true),
 			Handler:     typed(taxReserveConfigSet),
@@ -291,7 +300,7 @@ func registerBudgetTools(r *Registry) {
 		Tool{
 			Name:        "report_budget",
 			Title:       "Monthly budget report",
-			Description: "Monthly budget for one calendar month and currency: income - expenses - tax set-aside - to savings = free, with savings-funded expenses, withdrawals, tax payments, tax reserve status and per-account balances. A month ending before the reserve is tracked (before opening_date, or before start_month without an opening) has tax_reserve.status \"not_tracked\" (tracked: false, tracked_from set): balance_major null, no shortfall or TAX_RESERVE_SHORTFALL warning; its tax payments still show in details. Amounts are *_major strings. Mirrors `budget report`.",
+			Description: "Monthly budget for one calendar month and currency: income - expenses - tax set-aside - to savings = free, with savings-funded expenses, withdrawals, tax payments (entries in the payment category and, from their from_month, in the extra payment categories; never expenses), tax reserve status and per-account balances. A month ending before the reserve is tracked (before opening_date, or before start_month without an opening) has tax_reserve.status \"not_tracked\" (tracked: false, tracked_from set): balance_major null, no shortfall or TAX_RESERVE_SHORTFALL warning; its tax payments still show in details. Amounts are *_major strings. Mirrors `budget report`.",
 			InputSchema: objectSchema(map[string]Schema{
 				"month":    monthSchema("Calendar month (UTC)"),
 				"currency": currencySchema("Report currency (default: tax reserve currency, else settings default)."),
@@ -795,6 +804,8 @@ type taxReserveConfigSetArgs struct {
 	LabelID             Optional[int64]  `json:"label_id"`
 	DueDates            *[]string        `json:"due_dates"`
 	NextPaymentEstimate Optional[string] `json:"next_payment_estimate"`
+	// ExtraPaymentCategories, when given, replaces the list ([] clears).
+	ExtraPaymentCategories *[]domain.TaxPaymentCategory `json:"extra_payment_categories"`
 }
 
 func taxReserveConfigSet(ctx context.Context, env *Env, args taxReserveConfigSetArgs) (Result, error) {
@@ -858,6 +869,10 @@ func taxReserveConfigSet(ctx context.Context, env *Env, args taxReserveConfigSet
 			}
 			input.EstimateMinor = &amount
 		}
+	}
+	if args.ExtraPaymentCategories != nil {
+		extras := append([]domain.TaxPaymentCategory{}, *args.ExtraPaymentCategories...)
+		input.ExtraPaymentCategories = &extras
 	}
 	settings, warnings, err := svc.ConfigureTaxReserve(ctx, input)
 	if err != nil {

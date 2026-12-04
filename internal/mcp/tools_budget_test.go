@@ -213,3 +213,51 @@ func TestBudgetReportToolBeforeTaxReserveOpening(t *testing.T) {
 		t.Fatalf("expected tracked status with a real shortfall on the opening day: %v", status)
 	}
 }
+
+func TestTaxReserveExtraPaymentCategoriesTool(t *testing.T) {
+	t.Parallel()
+	s := newTestSession(t)
+	s.initialize(LatestProtocolVersion)
+
+	mainCategory := mustObject(t, s.mustCall("category_add", map[string]any{"name": "Taxes"})["category"])["id"]
+	extra := mustObject(t, s.mustCall("category_add", map[string]any{"name": "Contributions"})["category"])["id"]
+	config := mustObject(t, s.mustCall("tax_reserve_config_set", map[string]any{
+		"currency": "EUR", "monthly_set_aside": "500.00", "start_month": "2026-01", "category_id": mainCategory,
+	})["tax_reserve"])
+	if _, ok := config["extra_payment_categories"]; ok {
+		t.Fatalf("no extra categories: key must be omitted: %v", config)
+	}
+
+	s.mustFail("tax_reserve_config_set", map[string]any{"extra_payment_categories": []any{map[string]any{"category_id": mainCategory}}}, "INVALID_ARGUMENT")
+	s.mustFail("tax_reserve_config_set", map[string]any{"extra_payment_categories": []any{map[string]any{"category_id": extra, "from_month": "2026-4"}}}, "INVALID_ARGUMENT")
+	s.mustFail("tax_reserve_config_set", map[string]any{"extra_payment_categories": []any{map[string]any{"from_month": "2026-04"}}}, "INVALID_ARGUMENT")
+	s.mustFail("tax_reserve_config_set", map[string]any{"extra_payment_categories": []any{map[string]any{"category_id": extra, "label_id": 1}}}, "INVALID_ARGUMENT")
+
+	config = mustObject(t, s.mustCall("tax_reserve_config_set", map[string]any{
+		"extra_payment_categories": []any{map[string]any{"category_id": extra, "from_month": "2026-04"}},
+	})["tax_reserve"])
+	extras := config["extra_payment_categories"].([]any)
+	if len(extras) != 1 || mustObject(t, extras[0])["from_month"] != "2026-04" {
+		t.Fatalf("unexpected extra categories %v", config)
+	}
+
+	s.mustCall("entry_add", map[string]any{"type": "expense", "amount": "40.00", "currency": "EUR", "date": "2026-03-28", "category_id": extra})
+	s.mustCall("entry_add", map[string]any{"type": "expense", "amount": "40.00", "currency": "EUR", "date": "2026-04-28", "category_id": extra})
+	status := mustObject(t, s.mustCall("tax_reserve_show", map[string]any{"as_of": "2026-04-30"})["status"])
+	if status["payments_total_minor"].(float64) != 4000 {
+		t.Fatalf("only the April extra entry counts: %v", status)
+	}
+
+	// null from_month counts every month; [] clears.
+	s.mustCall("tax_reserve_config_set", map[string]any{"extra_payment_categories": []any{map[string]any{"category_id": extra, "from_month": nil}}})
+	if status := mustObject(t, s.mustCall("tax_reserve_show", map[string]any{"as_of": "2026-04-30"})["status"]); status["payments_total_minor"].(float64) != 8000 {
+		t.Fatalf("null from_month counts both entries: %v", status)
+	}
+	config = mustObject(t, s.mustCall("tax_reserve_config_set", map[string]any{"extra_payment_categories": []any{}})["tax_reserve"])
+	if _, ok := config["extra_payment_categories"]; ok {
+		t.Fatalf("[] clears the list: %v", config)
+	}
+	if status := mustObject(t, s.mustCall("tax_reserve_show", map[string]any{"as_of": "2026-04-30"})["status"]); status["payments_total_minor"].(float64) != 0 {
+		t.Fatalf("cleared: nothing counts: %v", status)
+	}
+}

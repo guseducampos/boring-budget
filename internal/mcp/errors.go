@@ -105,6 +105,7 @@ var errorClasses = []errorClass{
 	{domain.ErrSavingsFundingCurrencyMismatch, "INVALID_ARGUMENT", "savings funding account currency must match entry currency"},
 	{domain.ErrInvalidTaxSetAside, "INVALID_ARGUMENT", "monthly set-aside must be zero or positive"},
 	{domain.ErrInvalidDueDates, "INVALID_ARGUMENT", "due dates must be MM-DD values"},
+	{domain.ErrInvalidExtraPaymentCategories, "INVALID_ARGUMENT", "extra payment categories need a positive category_id, an optional from_month YYYY-MM, no repeats and not the main payment category"},
 	{domain.ErrInvalidTaxPaymentID, "INVALID_ARGUMENT", "payment id must be a positive integer"},
 	{domain.ErrTaxPaymentCurrency, "INVALID_ARGUMENT", "tax payment currency must match the tax reserve currency"},
 	{domain.ErrInvalidTaxPaymentEstimate, "INVALID_ARGUMENT", "next payment estimate must be greater than zero"},

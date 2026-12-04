@@ -1,0 +1,86 @@
+{
+  "data": {
+    "status": {
+      "as_of_date": "2026-04-30",
+      "balance_minor": 58500,
+      "currency_code": "EUR",
+      "extra_payment_categories": [
+        {
+          "category_id": 2,
+          "from_month": "2026-04"
+        }
+      ],
+      "first_accrual_month": "2026-03",
+      "monthly_set_aside_minor": 50000,
+      "months_accrued": 2,
+      "next_due_date": "2026-07-20",
+      "opening_balance_minor": 90000,
+      "opening_date": "2026-02-28",
+      "payment_category_id": 1,
+      "payments": [
+        {
+          "amount_minor": 110000,
+          "category_id": 1,
+          "date_utc": "2026-03-20T00:00:00Z",
+          "id": 5,
+          "source": "entry"
+        },
+        {
+          "amount_minor": -5000,
+          "category_id": 1,
+          "date_utc": "2026-03-25T00:00:00Z",
+          "id": 6,
+          "source": "entry"
+        },
+        {
+          "amount_minor": -2000,
+          "date_utc": "2026-03-28T00:00:00Z",
+          "id": 1,
+          "source": "manual"
+        },
+        {
+          "amount_minor": 31000,
+          "category_id": 2,
+          "date_utc": "2026-04-29T00:00:00Z",
+          "id": 9,
+          "source": "entry"
+        },
+        {
+          "amount_minor": -2500,
+          "category_id": 2,
+          "date_utc": "2026-04-30T00:00:00Z",
+          "id": 10,
+          "source": "entry"
+        }
+      ],
+      "payments_total_minor": 131500,
+      "projected_next_payment_minor": 110000,
+      "projection_source": "last_payment",
+      "set_aside_total_minor": 100000,
+      "shortfall": true,
+      "shortfall_minor": 51500,
+      "status": "tracked",
+      "tracked": true,
+      "tracked_from": "2026-02-28"
+    }
+  },
+  "error": null,
+  "meta": {
+    "api_version": "v1",
+    "timestamp_utc": "<timestamp_utc>"
+  },
+  "ok": true,
+  "warnings": [
+    {
+      "code": "TAX_RESERVE_SHORTFALL",
+      "details": {
+        "balance_major": "585.00",
+        "currency_code": "EUR",
+        "next_due_date": "2026-07-20",
+        "projected_next_payment_major": "1100.00",
+        "shortfall_major": "515.00"
+      },
+      "message": "projected next tax payment exceeds the tax reserve balance"
+    }
+  ]
+}

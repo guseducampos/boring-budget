@@ -363,6 +363,8 @@ CREATE TABLE IF NOT EXISTS tax_reserve_settings (
     next_payment_estimate_minor INTEGER CHECK (next_payment_estimate_minor IS NULL OR next_payment_estimate_minor > 0),
     created_at_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     updated_at_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    extra_payment_categories TEXT NOT NULL DEFAULT '[]'
+        CHECK (json_valid(extra_payment_categories) AND json_type(extra_payment_categories) = 'array'),
     CHECK ((opening_balance_minor IS NULL) = (opening_date IS NULL))
 );
 

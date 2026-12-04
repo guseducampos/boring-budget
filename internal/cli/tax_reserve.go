@@ -38,7 +38,8 @@ func NewTaxReserveCmd(opts *RootOptions) *cobra.Command {
 
 func newTaxReserveConfigSetCmd(opts *RootOptions) *cobra.Command {
 	var currency, setAsideRaw, startMonth, openingBalanceRaw, openingDate, categoryIDRaw, labelIDRaw, dueDates, estimateRaw string
-	var clearOpening, clearCategory, clearLabel, clearEstimate bool
+	var clearOpening, clearCategory, clearLabel, clearEstimate, clearExtras bool
+	var extraCategories []string
 	cmd := &cobra.Command{
 		Use:   "set",
 		Short: "Create or update the tax reserve configuration (only given flags change)",
@@ -109,6 +110,20 @@ func newTaxReserveConfigSetCmd(opts *RootOptions) *cobra.Command {
 			if clearEstimate {
 				input.SetEstimate = true
 			}
+			if flags.Changed("extra-payment-category") && clearExtras {
+				return printBudgetError(cmd, format, budgetInvalidArgument("--extra-payment-category and --clear-extra-payment-categories are mutually exclusive", nil))
+			}
+			if flags.Changed("extra-payment-category") || clearExtras {
+				extras := []domain.TaxPaymentCategory{}
+				for _, raw := range extraCategories {
+					extra, err := domain.ParseExtraPaymentCategory(raw)
+					if err != nil {
+						return printBudgetError(cmd, format, err)
+					}
+					extras = append(extras, extra)
+				}
+				input.ExtraPaymentCategories = &extras
+			}
 			settings, warnings, err := svc.ConfigureTaxReserve(cmd.Context(), input)
 			if err != nil {
 				return printBudgetError(cmd, format, err)
@@ -129,6 +144,8 @@ func newTaxReserveConfigSetCmd(opts *RootOptions) *cobra.Command {
 	cmd.Flags().StringVar(&dueDates, "due-dates", "", "Comma separated MM-DD payment due dates (e.g. 01-20,04-20,07-20,10-20); empty clears")
 	cmd.Flags().StringVar(&estimateRaw, "next-payment-estimate", "", "Projected next payment, major units (default: last payment amount)")
 	cmd.Flags().BoolVar(&clearEstimate, "clear-estimate", false, "Remove the configured estimate")
+	cmd.Flags().StringArrayVar(&extraCategories, "extra-payment-category", nil, "Extra payment category CATEGORY_ID[@YYYY-MM]: its entries count as tax payments (income = refund) from that month on, without the label filter; repeatable, replaces the list")
+	cmd.Flags().BoolVar(&clearExtras, "clear-extra-payment-categories", false, "Remove every extra payment category")
 	return cmd
 }
 

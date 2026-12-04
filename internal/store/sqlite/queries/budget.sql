@@ -10,8 +10,9 @@ INSERT INTO tax_reserve_settings (
     payment_label_id,
     due_dates,
     next_payment_estimate_minor,
+    extra_payment_categories,
     updated_at_utc
-) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     currency_code = excluded.currency_code,
     monthly_set_aside_minor = excluded.monthly_set_aside_minor,
@@ -22,10 +23,11 @@ ON CONFLICT(id) DO UPDATE SET
     payment_label_id = excluded.payment_label_id,
     due_dates = excluded.due_dates,
     next_payment_estimate_minor = excluded.next_payment_estimate_minor,
+    extra_payment_categories = excluded.extra_payment_categories,
     updated_at_utc = excluded.updated_at_utc;
 
 -- name: GetTaxReserveSettings :one
-SELECT id, currency_code, monthly_set_aside_minor, start_month_key, opening_date, opening_balance_minor, payment_category_id, payment_label_id, due_dates, next_payment_estimate_minor, created_at_utc, updated_at_utc
+SELECT id, currency_code, monthly_set_aside_minor, start_month_key, opening_date, opening_balance_minor, payment_category_id, payment_label_id, due_dates, next_payment_estimate_minor, extra_payment_categories, created_at_utc, updated_at_utc
 FROM tax_reserve_settings
 WHERE id = 1;
 

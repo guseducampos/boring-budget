@@ -221,6 +221,7 @@ type TaxReserveSetting struct {
 	NextPaymentEstimateMinor sql.NullInt64  `json:"next_payment_estimate_minor"`
 	CreatedAtUtc             string         `json:"created_at_utc"`
 	UpdatedAtUtc             string         `json:"updated_at_utc"`
+	ExtraPaymentCategories   string         `json:"extra_payment_categories"`
 }
 
 type Transaction struct {

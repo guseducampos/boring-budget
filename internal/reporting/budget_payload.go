@@ -49,6 +49,10 @@ type BudgetReportTaxReserve struct {
 	NextDueDate               *string `json:"next_due_date"`
 	Shortfall                 bool    `json:"shortfall"`
 	ShortfallMajor            string  `json:"shortfall_major"`
+	// PaymentCategoryID / ExtraPaymentCategories echo the payment categories
+	// when extra ones are configured (omitted otherwise).
+	PaymentCategoryID      *int64                      `json:"payment_category_id,omitempty"`
+	ExtraPaymentCategories []domain.TaxPaymentCategory `json:"extra_payment_categories,omitempty"`
 }
 
 type BudgetReportValuation struct {
@@ -135,6 +139,9 @@ func BuildBudgetReportPayload(report domain.BudgetMonthlyReport) (BudgetReportPa
 			NextDueDate:         tr.NextDueDate,
 			Shortfall:           tr.Shortfall,
 			ShortfallMajor:      major(tr.ShortfallMinor),
+
+			PaymentCategoryID:      tr.PaymentCategoryID,
+			ExtraPaymentCategories: tr.ExtraPaymentCategories,
 		}
 		if tr.BalanceMinor != nil {
 			balance := major(*tr.BalanceMinor)

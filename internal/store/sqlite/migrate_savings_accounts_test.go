@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"boring-budget/internal/domain"
@@ -282,4 +283,46 @@ func domainSavingsEventAdd(accountID int64, source, destination *int64) domain.S
 
 func domainFilterAll() domain.SavingsMovementListFilter {
 	return domain.SavingsMovementListFilter{IncludeDeleted: true}
+}
+
+// TestMigration0008ExtraPaymentCategories: existing settings get an empty
+// list, the column rejects non-arrays, and Down drops it keeping the row.
+func TestMigration0008ExtraPaymentCategories(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(ctx, filepath.Join(t.TempDir(), "m8.db"))
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer db.Close()
+
+	gooseTo(t, ctx, db, true, 7)
+	mustExec(t, db, `INSERT INTO tax_reserve_settings (id, currency_code, monthly_set_aside_minor, start_month_key) VALUES (1, 'EUR', 50000, '2026-01')`)
+	gooseTo(t, ctx, db, true, 8)
+
+	settings, err := NewBudgetRepo(db).GetTaxReserveSettings(ctx)
+	if err != nil {
+		t.Fatalf("get settings: %v", err)
+	}
+	if settings.ExtraPaymentCategories != nil || settings.MonthlySetAsideMinor != 50000 {
+		t.Fatalf("unexpected settings after 0008: %+v", settings)
+	}
+	if _, err := db.Exec(`UPDATE tax_reserve_settings SET extra_payment_categories = '{}' WHERE id = 1`); err == nil {
+		t.Fatalf("non-array extra_payment_categories must be rejected")
+	}
+	mustExec(t, db, `UPDATE tax_reserve_settings SET extra_payment_categories = '[{"category_id":3,"from_month":"2027-01"}]' WHERE id = 1`)
+	var payload string
+	if err := db.QueryRow(`SELECT payload_json FROM audit_events WHERE entity_type = 'tax_reserve_settings' ORDER BY id DESC LIMIT 1`).Scan(&payload); err != nil {
+		t.Fatalf("audit: %v", err)
+	}
+	if want := `"extra_payment_categories":[{"category_id":3,"from_month":"2027-01"}]`; !strings.Contains(payload, want) {
+		t.Fatalf("audit payload should carry the list: %s", payload)
+	}
+
+	gooseTo(t, ctx, db, false, 7)
+	var count int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM tax_reserve_settings WHERE monthly_set_aside_minor = 50000`).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("settings row should survive down: %d %v", count, err)
+	}
+	mustExec(t, db, `UPDATE tax_reserve_settings SET monthly_set_aside_minor = 40000 WHERE id = 1`)
+	gooseTo(t, ctx, db, true, 8)
 }

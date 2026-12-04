@@ -88,6 +88,9 @@ type TaxReserveConfigInput struct {
 	DueDates             *string
 	SetEstimate          bool
 	EstimateMinor        *int64
+	// ExtraPaymentCategories, when non-nil, replaces the extra payment
+	// categories (an empty slice clears them).
+	ExtraPaymentCategories *[]domain.TaxPaymentCategory
 }
 
 func (s *BudgetService) GetTaxReserveSettings(ctx context.Context) (domain.TaxReserveSettings, error) {
@@ -172,6 +175,16 @@ func (s *BudgetService) ConfigureTaxReserve(ctx context.Context, input TaxReserv
 		}
 		current.PaymentCategoryID = input.CategoryID
 	}
+	if input.ExtraPaymentCategories != nil {
+		current.ExtraPaymentCategories = *input.ExtraPaymentCategories
+	}
+	if input.SetCategory || input.ExtraPaymentCategories != nil {
+		extras, err := domain.NormalizeExtraPaymentCategories(current.ExtraPaymentCategories, current.PaymentCategoryID)
+		if err != nil {
+			return domain.TaxReserveSettings{}, nil, err
+		}
+		current.ExtraPaymentCategories = extras
+	}
 	if input.SetLabel {
 		if input.LabelID != nil && *input.LabelID <= 0 {
 			return domain.TaxReserveSettings{}, nil, domain.ErrInvalidLabelID
@@ -216,16 +229,13 @@ func (s *BudgetService) currencyChangeWarning(ctx context.Context, settings doma
 		return domain.Warning{}, false, err
 	}
 	manualCount := len(domain.TaxPaymentItemsFromManual(manual, previousCurrency))
-	entryCount := 0
-	if settings.PaymentCategoryID != nil {
-		entries, err := s.entries.List(ctx, domain.EntryListFilter{CategoryID: settings.PaymentCategoryID})
-		if err != nil {
-			return domain.Warning{}, false, err
-		}
-		old := settings
-		old.CurrencyCode = previousCurrency
-		entryCount = len(domain.TaxPaymentItemsFromEntries(entries, old))
+	entries, err := s.taxPaymentCategoryEntries(ctx, settings)
+	if err != nil {
+		return domain.Warning{}, false, err
 	}
+	old := settings
+	old.CurrencyCode = previousCurrency
+	entryCount := len(domain.TaxPaymentItemsFromEntries(entries, old))
 	if manualCount == 0 && entryCount == 0 {
 		return domain.Warning{}, false, nil
 	}
@@ -327,13 +337,11 @@ func (s *BudgetService) TaxReserveStatus(ctx context.Context, asOfUTC time.Time)
 
 func (s *BudgetService) taxReserveStatus(ctx context.Context, settings domain.TaxReserveSettings, asOfUTC time.Time) (domain.TaxReserveStatus, []domain.Warning, error) {
 	items := []domain.TaxPaymentItem{}
-	if settings.PaymentCategoryID != nil {
-		entries, err := s.entries.List(ctx, domain.EntryListFilter{CategoryID: settings.PaymentCategoryID})
-		if err != nil {
-			return domain.TaxReserveStatus{}, nil, err
-		}
-		items = append(items, domain.TaxPaymentItemsFromEntries(entries, settings)...)
+	entries, err := s.taxPaymentCategoryEntries(ctx, settings)
+	if err != nil {
+		return domain.TaxReserveStatus{}, nil, err
 	}
+	items = append(items, domain.TaxPaymentItemsFromEntries(entries, settings)...)
 	manual, err := s.repo.ListTaxPayments(ctx, "", "", false)
 	if err != nil {
 		return domain.TaxReserveStatus{}, nil, err
@@ -349,6 +357,22 @@ func (s *BudgetService) taxReserveStatus(ctx context.Context, settings domain.Ta
 		warnings = append(warnings, warning)
 	}
 	return status, warnings, nil
+}
+
+// taxPaymentCategoryEntries lists the entries of the main and the extra
+// payment categories (TaxPaymentItemsFromEntries applies the label filter,
+// the currency and the extra categories' from_month).
+func (s *BudgetService) taxPaymentCategoryEntries(ctx context.Context, settings domain.TaxReserveSettings) ([]domain.Entry, error) {
+	out := []domain.Entry{}
+	for _, categoryID := range domain.TaxPaymentCategoryIDs(settings) {
+		id := categoryID
+		entries, err := s.entries.List(ctx, domain.EntryListFilter{CategoryID: &id})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, entries...)
+	}
+	return out, nil
 }
 
 func (s *BudgetService) GetBudgetSettings(ctx context.Context) (domain.BudgetSettings, error) {

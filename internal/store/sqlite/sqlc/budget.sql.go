@@ -80,14 +80,30 @@ func (q *Queries) GetTaxReservePaymentByID(ctx context.Context, id int64) (TaxRe
 }
 
 const getTaxReserveSettings = `-- name: GetTaxReserveSettings :one
-SELECT id, currency_code, monthly_set_aside_minor, start_month_key, opening_date, opening_balance_minor, payment_category_id, payment_label_id, due_dates, next_payment_estimate_minor, created_at_utc, updated_at_utc
+SELECT id, currency_code, monthly_set_aside_minor, start_month_key, opening_date, opening_balance_minor, payment_category_id, payment_label_id, due_dates, next_payment_estimate_minor, extra_payment_categories, created_at_utc, updated_at_utc
 FROM tax_reserve_settings
 WHERE id = 1
 `
 
-func (q *Queries) GetTaxReserveSettings(ctx context.Context) (TaxReserveSetting, error) {
+type GetTaxReserveSettingsRow struct {
+	ID                       int64          `json:"id"`
+	CurrencyCode             string         `json:"currency_code"`
+	MonthlySetAsideMinor     int64          `json:"monthly_set_aside_minor"`
+	StartMonthKey            string         `json:"start_month_key"`
+	OpeningDate              sql.NullString `json:"opening_date"`
+	OpeningBalanceMinor      sql.NullInt64  `json:"opening_balance_minor"`
+	PaymentCategoryID        sql.NullInt64  `json:"payment_category_id"`
+	PaymentLabelID           sql.NullInt64  `json:"payment_label_id"`
+	DueDates                 string         `json:"due_dates"`
+	NextPaymentEstimateMinor sql.NullInt64  `json:"next_payment_estimate_minor"`
+	ExtraPaymentCategories   string         `json:"extra_payment_categories"`
+	CreatedAtUtc             string         `json:"created_at_utc"`
+	UpdatedAtUtc             string         `json:"updated_at_utc"`
+}
+
+func (q *Queries) GetTaxReserveSettings(ctx context.Context) (GetTaxReserveSettingsRow, error) {
 	row := q.db.QueryRowContext(ctx, getTaxReserveSettings)
-	var i TaxReserveSetting
+	var i GetTaxReserveSettingsRow
 	err := row.Scan(
 		&i.ID,
 		&i.CurrencyCode,
@@ -99,6 +115,7 @@ func (q *Queries) GetTaxReserveSettings(ctx context.Context) (TaxReserveSetting,
 		&i.PaymentLabelID,
 		&i.DueDates,
 		&i.NextPaymentEstimateMinor,
+		&i.ExtraPaymentCategories,
 		&i.CreatedAtUtc,
 		&i.UpdatedAtUtc,
 	)
@@ -202,8 +219,9 @@ INSERT INTO tax_reserve_settings (
     payment_label_id,
     due_dates,
     next_payment_estimate_minor,
+    extra_payment_categories,
     updated_at_utc
-) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     currency_code = excluded.currency_code,
     monthly_set_aside_minor = excluded.monthly_set_aside_minor,
@@ -214,6 +232,7 @@ ON CONFLICT(id) DO UPDATE SET
     payment_label_id = excluded.payment_label_id,
     due_dates = excluded.due_dates,
     next_payment_estimate_minor = excluded.next_payment_estimate_minor,
+    extra_payment_categories = excluded.extra_payment_categories,
     updated_at_utc = excluded.updated_at_utc
 `
 
@@ -227,6 +246,7 @@ type UpsertTaxReserveSettingsParams struct {
 	PaymentLabelID           sql.NullInt64  `json:"payment_label_id"`
 	DueDates                 string         `json:"due_dates"`
 	NextPaymentEstimateMinor sql.NullInt64  `json:"next_payment_estimate_minor"`
+	ExtraPaymentCategories   string         `json:"extra_payment_categories"`
 	UpdatedAtUtc             string         `json:"updated_at_utc"`
 }
 
@@ -241,6 +261,7 @@ func (q *Queries) UpsertTaxReserveSettings(ctx context.Context, arg UpsertTaxRes
 		arg.PaymentLabelID,
 		arg.DueDates,
 		arg.NextPaymentEstimateMinor,
+		arg.ExtraPaymentCategories,
 		arg.UpdatedAtUtc,
 	)
 }

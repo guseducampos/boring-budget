@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -38,6 +39,10 @@ var (
 	// ErrTaxReserveCurrencyAmounts: changing the currency of an existing reserve
 	// requires restating every configured amount in the new currency.
 	ErrTaxReserveCurrencyAmounts = errors.New("changing the reserve currency requires restating the monthly set-aside, the opening (or clearing it) and the next payment estimate (or clearing it)")
+	// ErrInvalidExtraPaymentCategories: an extra payment category is not
+	// CATEGORY_ID[@YYYY-MM], repeats a category, or repeats the main payment
+	// category.
+	ErrInvalidExtraPaymentCategories = errors.New("invalid extra payment categories")
 )
 
 type TaxReserveSettings struct {
@@ -50,8 +55,23 @@ type TaxReserveSettings struct {
 	PaymentLabelID           *int64   `json:"payment_label_id"`
 	DueDates                 []string `json:"due_dates"`
 	NextPaymentEstimateMinor *int64   `json:"next_payment_estimate_minor"`
-	CreatedAtUTC             string   `json:"created_at_utc"`
-	UpdatedAtUTC             string   `json:"updated_at_utc"`
+	// ExtraPaymentCategories: more categories whose entries are reserve
+	// payments, each from an optional month. Omitted from JSON when empty,
+	// so a reserve without them reads exactly as before.
+	ExtraPaymentCategories []TaxPaymentCategory `json:"extra_payment_categories,omitempty"`
+	CreatedAtUTC           string               `json:"created_at_utc"`
+	UpdatedAtUTC           string               `json:"updated_at_utc"`
+}
+
+// TaxPaymentCategory is an extra category whose entries (in the reserve
+// currency) are drawn from the reserve: expenses are payments, income is a
+// refund. The main payment label filter does not apply to it. FromMonth
+// (YYYY-MM, UTC) limits it to entries dated in that month or later; nil
+// counts every entry the reserve counts (after the opening, or from
+// start_month).
+type TaxPaymentCategory struct {
+	CategoryID int64   `json:"category_id"`
+	FromMonth  *string `json:"from_month"`
 }
 
 type TaxReservePayment struct {
@@ -80,6 +100,9 @@ type TaxPaymentItem struct {
 	ID          int64  `json:"id"`
 	AmountMinor int64  `json:"amount_minor"`
 	DateUTC     string `json:"date_utc"`
+	// CategoryID is set on entry items only when extra payment categories
+	// are configured (it tells the main category from the extra ones).
+	CategoryID *int64 `json:"category_id,omitempty"`
 }
 
 type TaxReserveStatus struct {
@@ -107,6 +130,10 @@ type TaxReserveStatus struct {
 	Shortfall                 bool             `json:"shortfall"`
 	ShortfallMinor            int64            `json:"shortfall_minor"`
 	Payments                  []TaxPaymentItem `json:"payments"`
+	// PaymentCategoryID / ExtraPaymentCategories echo the configured payment
+	// categories when extra ones are configured (omitted otherwise).
+	PaymentCategoryID      *int64               `json:"payment_category_id,omitempty"`
+	ExtraPaymentCategories []TaxPaymentCategory `json:"extra_payment_categories,omitempty"`
 }
 
 // NormalizeDueDates parses a comma separated list of MM-DD values (e.g.
@@ -158,23 +185,95 @@ func NextDueDate(dueDates []string, asOfUTC time.Time) (string, bool) {
 	return "", false
 }
 
-// IsTaxPaymentEntry reports whether an entry is drawn from the tax reserve:
-// it is in the configured payment category, in the reserve currency and, when
-// a label filter is configured, carries that label.
+// ParseExtraPaymentCategory parses CATEGORY_ID or CATEGORY_ID@YYYY-MM.
+func ParseExtraPaymentCategory(raw string) (TaxPaymentCategory, error) {
+	idRaw, monthRaw, hasMonth := strings.Cut(strings.TrimSpace(raw), "@")
+	id, err := strconv.ParseInt(strings.TrimSpace(idRaw), 10, 64)
+	if err != nil || id <= 0 {
+		return TaxPaymentCategory{}, ErrInvalidExtraPaymentCategories
+	}
+	out := TaxPaymentCategory{CategoryID: id}
+	if hasMonth {
+		month, err := NormalizeMonthKey(monthRaw)
+		if err != nil {
+			return TaxPaymentCategory{}, ErrInvalidExtraPaymentCategories
+		}
+		out.FromMonth = &month
+	}
+	return out, nil
+}
+
+// NormalizeExtraPaymentCategories validates the list (positive ids, YYYY-MM
+// months, no repeated category, not the main payment category) and returns it
+// sorted by category id. An empty input yields an empty list.
+func NormalizeExtraPaymentCategories(extras []TaxPaymentCategory, mainCategoryID *int64) ([]TaxPaymentCategory, error) {
+	out := make([]TaxPaymentCategory, 0, len(extras))
+	seen := map[int64]struct{}{}
+	for _, extra := range extras {
+		if extra.CategoryID <= 0 {
+			return nil, ErrInvalidExtraPaymentCategories
+		}
+		if mainCategoryID != nil && extra.CategoryID == *mainCategoryID {
+			return nil, ErrInvalidExtraPaymentCategories
+		}
+		if _, ok := seen[extra.CategoryID]; ok {
+			return nil, ErrInvalidExtraPaymentCategories
+		}
+		seen[extra.CategoryID] = struct{}{}
+		normalized := TaxPaymentCategory{CategoryID: extra.CategoryID}
+		if extra.FromMonth != nil {
+			month, err := NormalizeMonthKey(*extra.FromMonth)
+			if err != nil {
+				return nil, ErrInvalidExtraPaymentCategories
+			}
+			normalized.FromMonth = &month
+		}
+		out = append(out, normalized)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CategoryID < out[j].CategoryID })
+	return out, nil
+}
+
+// TaxPaymentCategoryIDs lists the main payment category (if any) and every
+// extra one.
+func TaxPaymentCategoryIDs(settings TaxReserveSettings) []int64 {
+	ids := []int64{}
+	if settings.PaymentCategoryID != nil {
+		ids = append(ids, *settings.PaymentCategoryID)
+	}
+	for _, extra := range settings.ExtraPaymentCategories {
+		ids = append(ids, extra.CategoryID)
+	}
+	return ids
+}
+
+// IsTaxPaymentEntry reports whether an entry is drawn from the tax reserve.
+// The entry must be in the reserve currency and either
+//   - in the main payment category and, when a label filter is configured,
+//     carry that label; or
+//   - in an extra payment category, dated (UTC) in its from_month or later
+//     (the label filter does not apply).
 func IsTaxPaymentEntry(entry Entry, settings TaxReserveSettings) bool {
-	if settings.PaymentCategoryID == nil || entry.CategoryID == nil {
+	if entry.CategoryID == nil || entry.CurrencyCode != settings.CurrencyCode {
 		return false
 	}
-	if *entry.CategoryID != *settings.PaymentCategoryID {
-		return false
+	if settings.PaymentCategoryID != nil && *entry.CategoryID == *settings.PaymentCategoryID {
+		return settings.PaymentLabelID == nil || containsInt64(entry.LabelIDs, *settings.PaymentLabelID)
 	}
-	if entry.CurrencyCode != settings.CurrencyCode {
-		return false
+	for _, extra := range settings.ExtraPaymentCategories {
+		if extra.CategoryID != *entry.CategoryID {
+			continue
+		}
+		if extra.FromMonth == nil {
+			return true
+		}
+		entryTime, err := parseTimestampUTC(entry.TransactionDateUTC)
+		if err != nil {
+			return false
+		}
+		return entryTime.Format("2006-01") >= *extra.FromMonth
 	}
-	if settings.PaymentLabelID != nil && !containsInt64(entry.LabelIDs, *settings.PaymentLabelID) {
-		return false
-	}
-	return true
+	return false
 }
 
 // TaxPaymentItemsFromEntries turns tax-payment entries into reserve items:
@@ -189,12 +288,17 @@ func TaxPaymentItemsFromEntries(entries []Entry, settings TaxReserveSettings) []
 		if entry.Type == EntryTypeIncome {
 			amount = -amount
 		}
-		items = append(items, TaxPaymentItem{
+		item := TaxPaymentItem{
 			Source:      TaxPaymentSourceEntry,
 			ID:          entry.ID,
 			AmountMinor: amount,
 			DateUTC:     entry.TransactionDateUTC,
-		})
+		}
+		if len(settings.ExtraPaymentCategories) > 0 {
+			categoryID := *entry.CategoryID
+			item.CategoryID = &categoryID
+		}
+		items = append(items, item)
 	}
 	return items
 }
@@ -241,6 +345,10 @@ func TaxSetAsideForMonth(settings TaxReserveSettings, monthKey string) int64 {
 // without an opening, from the first day of start_month. Before that the
 // status is not_tracked: balance is nil, nothing is counted and there is no
 // shortfall (the projection and next due date are still reported).
+//
+// Without next_payment_estimate the projection is the latest positive
+// payment in the main category or a manual record (extra-category payments
+// are left out of the projection; they still reduce the balance).
 func ComputeTaxReserveStatus(settings TaxReserveSettings, items []TaxPaymentItem, asOfUTC time.Time) (TaxReserveStatus, error) {
 	asOfUTC = asOfUTC.UTC()
 	status := TaxReserveStatus{
@@ -249,6 +357,10 @@ func ComputeTaxReserveStatus(settings TaxReserveSettings, items []TaxPaymentItem
 		MonthlySetAsideMinor: settings.MonthlySetAsideMinor,
 		OpeningDate:          settings.OpeningDate,
 		Payments:             []TaxPaymentItem{},
+	}
+	if len(settings.ExtraPaymentCategories) > 0 {
+		status.PaymentCategoryID = settings.PaymentCategoryID
+		status.ExtraPaymentCategories = append([]TaxPaymentCategory(nil), settings.ExtraPaymentCategories...)
 	}
 
 	startMonth, err := time.Parse("2006-01", settings.StartMonth)
@@ -310,7 +422,10 @@ func ComputeTaxReserveStatus(settings TaxReserveSettings, items []TaxPaymentItem
 		if itemTime.After(asOfUTC) {
 			continue
 		}
-		if item.AmountMinor > 0 && (lastPayment == nil || !itemTime.Before(lastPaymentTime)) {
+		// Extra-category payments (e.g. a recurring monthly charge) never
+		// become the projected next payment: the projection follows the main
+		// category and the manual records.
+		if item.AmountMinor > 0 && !isExtraCategoryItem(item, settings) && (lastPayment == nil || !itemTime.Before(lastPaymentTime)) {
 			lastPayment = &sorted[i]
 			lastPaymentTime = itemTime
 		}
@@ -382,6 +497,13 @@ func TaxReserveShortfallWarning(status TaxReserveStatus) (Warning, bool) {
 		Message: "projected next tax payment exceeds the tax reserve balance",
 		Details: details,
 	}, true
+}
+
+func isExtraCategoryItem(item TaxPaymentItem, settings TaxReserveSettings) bool {
+	if item.Source != TaxPaymentSourceEntry || item.CategoryID == nil {
+		return false
+	}
+	return settings.PaymentCategoryID == nil || *item.CategoryID != *settings.PaymentCategoryID
 }
 
 func containsInt64(values []int64, target int64) bool {

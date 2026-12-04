@@ -722,7 +722,7 @@
     {
       "name": "report_budget",
       "title": "Monthly budget report",
-      "description": "Monthly budget for one calendar month and currency: income - expenses - tax set-aside - to savings = free, with savings-funded expenses, withdrawals, tax payments, tax reserve status and per-account balances. A month ending before the reserve is tracked (before opening_date, or before start_month without an opening) has tax_reserve.status \"not_tracked\" (tracked: false, tracked_from set): balance_major null, no shortfall or TAX_RESERVE_SHORTFALL warning; its tax payments still show in details. Amounts are *_major strings. Mirrors `budget report`.",
+      "description": "Monthly budget for one calendar month and currency: income - expenses - tax set-aside - to savings = free, with savings-funded expenses, withdrawals, tax payments (entries in the payment category and, from their from_month, in the extra payment categories; never expenses), tax reserve status and per-account balances. A month ending before the reserve is tracked (before opening_date, or before start_month without an opening) has tax_reserve.status \"not_tracked\" (tracked: false, tracked_from set): balance_major null, no shortfall or TAX_RESERVE_SHORTFALL warning; its tax payments still show in details. Amounts are *_major strings. Mirrors `budget report`.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1740,7 +1740,7 @@
     {
       "name": "tax_reserve_config_set",
       "title": "Configure tax reserve",
-      "description": "Create or update the tax reserve configuration; only given fields change, null clears optional fields. First call needs monthly_set_aside and start_month. Mirrors `tax-reserve config set`.",
+      "description": "Create or update the tax reserve configuration; only given fields change, null clears optional fields. First call needs monthly_set_aside and start_month. extra_payment_categories adds more payment categories, each counted from an optional from_month (e.g. a second tax that the reserve starts paying in a later month); it replaces the whole list. Mirrors `tax-reserve config set`.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1764,6 +1764,33 @@
               "type": "string"
             },
             "maxItems": 24,
+            "type": "array"
+          },
+          "extra_payment_categories": {
+            "description": "Replaces the extra payment categories; [] clears. Omit to keep them.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "category_id": {
+                  "description": "Extra category whose entries are tax payments (income = refund); the label filter does not apply.",
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "from_month": {
+                  "description": "First month (YYYY-MM, UTC) whose entries count; null = every month the reserve counts.",
+                  "pattern": "^[0-9]{4}-[0-9]{2}$",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "category_id"
+              ],
+              "type": "object"
+            },
+            "maxItems": 16,
             "type": "array"
           },
           "label_id": {
@@ -1839,7 +1866,7 @@
     {
       "name": "tax_reserve_show",
       "title": "Tax reserve status",
-      "description": "Tax reserve balance (opening + monthly set-aside - payments + refunds), projected next payment, next due date and TAX_RESERVE_SHORTFALL warning. Before the reserve is tracked (as_of before opening_date, or before start_month without an opening) status is \"not_tracked\" (tracked: false, tracked_from = first tracked day): balance_minor is null and there is no shortfall. Mirrors `tax-reserve show`.",
+      "description": "Tax reserve balance (opening + monthly set-aside - payments + refunds), projected next payment, next due date and TAX_RESERVE_SHORTFALL warning. Payments are entries in the payment category (with the label filter), entries in each extra payment category dated in its from_month or later, and manual records; with extra categories configured, entry payments carry category_id and the status echoes payment_category_id and extra_payment_categories. Before the reserve is tracked (as_of before opening_date, or before start_month without an opening) status is \"not_tracked\" (tracked: false, tracked_from = first tracked day): balance_minor is null and there is no shortfall. Mirrors `tax-reserve show`.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {

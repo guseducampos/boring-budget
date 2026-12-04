@@ -40,6 +40,7 @@ func TestJSONContractsDocsStayInSync(t *testing.T) {
 		{name: "savings_movement_add", golden: "savings_movement_add.golden.json", docs: "savings-movement-add.json"},
 		{name: "entry_savings_funding_set", golden: "entry_savings_funding_set.golden.json", docs: "entry-savings-funding-set.json"},
 		{name: "tax_reserve_show", golden: "tax_reserve_show.golden.json", docs: "tax-reserve-show.json"},
+		{name: "tax_reserve_show_extra_categories", golden: "tax_reserve_show_extra_categories.golden.json", docs: "tax-reserve-show-extra-categories.json"},
 		{name: "budget_report", golden: "budget_report.golden.json", docs: "budget-report.json"},
 		{name: "budget_report_pre_opening", golden: "budget_report_pre_opening.golden.json", docs: "budget-report-pre-opening.json"},
 	}

@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -30,6 +31,15 @@ func (r *BudgetRepo) GetTaxReserveSettings(ctx context.Context) (domain.TaxReser
 		}
 		return domain.TaxReserveSettings{}, fmt.Errorf("get tax reserve settings: %w", err)
 	}
+	extras := []domain.TaxPaymentCategory{}
+	if strings.TrimSpace(row.ExtraPaymentCategories) != "" {
+		if err := json.Unmarshal([]byte(row.ExtraPaymentCategories), &extras); err != nil {
+			return domain.TaxReserveSettings{}, fmt.Errorf("decode tax reserve extra payment categories: %w", err)
+		}
+	}
+	if len(extras) == 0 {
+		extras = nil
+	}
 	dueDates := []string{}
 	if strings.TrimSpace(row.DueDates) != "" {
 		dueDates = strings.Split(row.DueDates, ",")
@@ -44,6 +54,7 @@ func (r *BudgetRepo) GetTaxReserveSettings(ctx context.Context) (domain.TaxReser
 		PaymentLabelID:           ptrInt64FromNull(row.PaymentLabelID),
 		DueDates:                 dueDates,
 		NextPaymentEstimateMinor: ptrInt64FromNull(row.NextPaymentEstimateMinor),
+		ExtraPaymentCategories:   extras,
 		CreatedAtUTC:             row.CreatedAtUtc,
 		UpdatedAtUTC:             row.UpdatedAtUtc,
 	}, nil
@@ -58,6 +69,23 @@ func (r *BudgetRepo) SaveTaxReserveSettings(ctx context.Context, settings domain
 		if !isTruthy(exists) {
 			return domain.TaxReserveSettings{}, domain.ErrCategoryNotFound
 		}
+	}
+	for _, extra := range settings.ExtraPaymentCategories {
+		exists, err := r.queries.ExistsActiveCategoryByID(ctx, extra.CategoryID)
+		if err != nil {
+			return domain.TaxReserveSettings{}, fmt.Errorf("validate extra tax category: %w", err)
+		}
+		if !isTruthy(exists) {
+			return domain.TaxReserveSettings{}, domain.ErrCategoryNotFound
+		}
+	}
+	extras := settings.ExtraPaymentCategories
+	if extras == nil {
+		extras = []domain.TaxPaymentCategory{}
+	}
+	extrasJSON, err := json.Marshal(extras)
+	if err != nil {
+		return domain.TaxReserveSettings{}, fmt.Errorf("encode tax reserve extra payment categories: %w", err)
 	}
 	if settings.PaymentLabelID != nil {
 		if err := r.validateActiveLabel(ctx, *settings.PaymentLabelID); err != nil {
@@ -74,6 +102,7 @@ func (r *BudgetRepo) SaveTaxReserveSettings(ctx context.Context, settings domain
 		PaymentLabelID:           nullableInt64(settings.PaymentLabelID),
 		DueDates:                 strings.Join(settings.DueDates, ","),
 		NextPaymentEstimateMinor: nullableInt64(settings.NextPaymentEstimateMinor),
+		ExtraPaymentCategories:   string(extrasJSON),
 		UpdatedAtUtc:             nowUTC(),
 	}); err != nil {
 		return domain.TaxReserveSettings{}, fmt.Errorf("save tax reserve settings: %w", err)

@@ -63,6 +63,7 @@ Rules:
 - `savings-movement-add.json`: `savings movement add --output json` (also the shape of `movement` in update/delete/list).
 - `entry-savings-funding-set.json`: `entry savings-funding set --output json`.
 - `tax-reserve-show.json`: `tax-reserve show --as-of ... --output json` with `TAX_RESERVE_SHORTFALL` warning.
+- `tax-reserve-show-extra-categories.json`: the same reserve with an extra payment category counted from a later month (`extra_payment_categories`, `payment_category_id`, and `category_id` on entry payments; these keys are absent without extra categories).
 - `budget-report.json`: `budget report --month ... --output json` (report contract: `*_major` only).
 - `budget-report-pre-opening.json`: `budget report` for a month that ends before the tax reserve opening date (`tax_reserve.status: "not_tracked"`, `balance_major: null`, no warning).
 - `errors.md`: stable error and warning code catalog.

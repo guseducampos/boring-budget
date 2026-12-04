@@ -103,6 +103,7 @@ func classifyBudgetError(err error) (string, string) {
 		errors.Is(err, domain.ErrSavingsFundingCurrencyMismatch),
 		errors.Is(err, domain.ErrInvalidTaxSetAside),
 		errors.Is(err, domain.ErrInvalidDueDates),
+		errors.Is(err, domain.ErrInvalidExtraPaymentCategories),
 		errors.Is(err, domain.ErrInvalidTaxPaymentID),
 		errors.Is(err, domain.ErrTaxPaymentCurrency),
 		errors.Is(err, domain.ErrInvalidTaxPaymentEstimate),
