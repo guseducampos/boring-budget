@@ -78,6 +78,9 @@ boring-budget entry savings-funding set --entry-id 12 --account "Savings A" --am
 # tax reserve
 boring-budget tax-reserve config set --currency EUR --monthly-set-aside 500.00 --start-month 2026-01 \
   --opening-balance 900.00 --opening-date 2026-02-28 --category-id 4 --due-dates 01-20,04-20,07-20,10-20
+# extra payment category 9: its entries count as reserve payments from 2026-04 on (repeatable; replaces the list)
+boring-budget tax-reserve config set --extra-payment-category 9@2026-04
+boring-budget tax-reserve config set --clear-extra-payment-categories
 boring-budget tax-reserve payment add --amount 20.00 --refund --date 2026-03-28 --note "year-end correction"
 boring-budget tax-reserve show --as-of 2026-03-31
 

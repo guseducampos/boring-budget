@@ -265,10 +265,16 @@ Rules:
 
 - Single configuration: `currency_code`, `monthly_set_aside_minor`, `start_month` (YYYY-MM), optional opening
   `{opening_date, opening_balance_minor}`, optional `payment_category_id`, optional `payment_label_id`, `due_dates`
-  (list of `MM-DD`, configurable, may be empty), optional `next_payment_estimate_minor`.
+  (list of `MM-DD`, configurable, may be empty), optional `next_payment_estimate_minor`, optional
+  `extra_payment_categories` (list of `{category_id, from_month}`, `from_month` YYYY-MM or null).
 - Payments drawn from the reserve:
   - entries in the payment category, in the reserve currency, carrying the payment label when one is configured;
     expense entries are payments, income entries are refunds/credits (negative payments);
+  - entries in an extra payment category, in the reserve currency, dated (UTC) in its `from_month` or later
+    (null: every month); the payment label does not apply to them; expenses are payments, income are refunds. An
+    extra category must differ from the payment category and from the other extra categories. Before `from_month`
+    its entries are ordinary income/expenses. Use it when the reserve starts paying a second charge from a given
+    month (e.g. a monthly contribution);
   - manual payment records (`tax-reserve payment add`, `--refund` stores a negative amount) for corrections/year-end.
 - Balance as of T = opening + set_aside x months_accrued - payments, where
   - with an opening: months accrue from max(start_month, month after the opening month) through T's month (inclusive),
@@ -280,7 +286,12 @@ Rules:
   (`tracked` | `not_tracked`) and `tracked_from`. When T is before `tracked_from` the reserve did not exist yet:
   `status` is `not_tracked`, `balance_minor` is `null`, nothing is counted, `shortfall` is false and no
   `TAX_RESERVE_SHORTFALL` warning is emitted (projection and next due date are still reported).
-- Projection: `next_payment_estimate_minor` when configured, else the most recent positive payment up to T.
+- Projection: `next_payment_estimate_minor` when configured, else the most recent positive payment up to T in the
+  payment category or a manual record (extra-category payments reduce the balance but never become the projection).
+- With no extra payment categories, every output is unchanged (the settings, the status and the report omit the new
+  keys). With extra categories, the settings and the status carry `extra_payment_categories`, the status and the
+  report's `tax_reserve` echo `payment_category_id` and `extra_payment_categories`, and entry payments carry
+  `category_id`.
   `next_due_date` = first configured due date on or after T. When the projection exceeds the balance a
   `TAX_RESERVE_SHORTFALL` warning is emitted (details in `*_major`).
 - Changing the currency of an existing reserve requires restating its amounts in the same call: the monthly set-aside,
@@ -360,8 +371,9 @@ If lookup is ambiguous, return deterministic conflict/error with candidate cards
 One calendar month (UTC boundaries), one currency (`--currency`, default: tax reserve currency, else settings default).
 
 - Tax-reserve payments/refunds are exactly the entries the reserve counts (section 4.13): in the payment category,
-  in the reserve currency, and carrying the payment label when one is configured. Other entries in the tax
-  category (wrong currency, missing label) stay normal income/expenses.
+  in the reserve currency, and carrying the payment label when one is configured, or in an extra payment category
+  from its `from_month`. Other entries in those categories (wrong currency, missing label, before `from_month`) stay
+  normal income/expenses.
 - `income` = income entries, excluding own transfers and tax-reserve refunds.
 - `expenses` = expense entries, excluding own transfers, tax-reserve payments and the savings-funded portion.
 - Precedence: an entry that is both a tax-reserve payment and labeled own transfer counts as a tax-reserve payment
@@ -440,7 +452,7 @@ Core entities:
 - `savings_accounts`
 - `savings_movements`
 - `entry_savings_funding`
-- `tax_reserve_settings` (single row)
+- `tax_reserve_settings` (single row; `extra_payment_categories` is a JSON array, migration 0008)
 - `tax_reserve_payments`
 - `budget_settings` (single row, `own_transfer_label_id`)
 - `audit_events`

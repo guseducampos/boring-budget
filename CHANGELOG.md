@@ -8,6 +8,8 @@ The format follows a lightweight Keep a Changelog style.
 
 ### Added
 
+- Tax reserve extra payment categories: `tax-reserve config set --extra-payment-category ID[@YYYY-MM]` (repeatable, replaces the list; `--clear-extra-payment-categories`) and MCP `tax_reserve_config_set.extra_payment_categories: [{category_id, from_month}]`. Entries in an extra category count as reserve payments (income = refund) from `from_month`, without the label filter; the monthly report treats them as tax payments, not expenses, from that month. The projection ignores them. Without extra categories every output is unchanged. `migrations/0008_tax_reserve_extra_payment_categories.sql`; contract `tax-reserve-show-extra-categories.json`.
+
 - MCP server: `boring-budget mcp` serves the service layer over stdio (JSON-RPC 2.0, MCP `2025-11-25` with fallback to `2025-06-18`/`2025-03-26`/`2024-11-05`):
   - `internal/mcp` (protocol, tool registry, schema validation, error mapping) and `internal/cli/mcp.go`
   - tools: `entry_list|add|update|delete`, `category_list|add`, `label_list|add`, `savings_transfer_add`, `savings_entry_add`, `savings_show`, `report_range|monthly|bimonthly|quarterly`, `balance_show`, `data_backup`

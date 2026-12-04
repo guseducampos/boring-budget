@@ -129,6 +129,9 @@ Input conventions:
   (new values or `null`).
 - Importers: look up `savings_movement_list` with `source_ref` and `include_deleted: true` before
   adding, so a movement the user deleted is not imported again.
+- `tax_reserve_config_set`: `extra_payment_categories: [{category_id, from_month}]` replaces the extra
+  payment categories (`from_month` YYYY-MM or null = every month; `[]` clears; omit to keep). Entries in an
+  extra category count as reserve payments from `from_month`, without the label filter.
 - `savings_account_update`, `savings_movement_update` and `tax_reserve_config_set` follow the same
   omitted/`null` rule; `opening_balance` + `opening_date` both `null` clears an opening; `due_dates`
   is a list of `MM-DD` strings (`[]` clears).

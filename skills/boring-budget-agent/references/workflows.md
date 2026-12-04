@@ -114,7 +114,8 @@ Use this reference when executing common `boring-budget` tasks repeatedly.
    - `source_ref` is unique among active movements: reuse it to make imports idempotent (`CONFLICT` on duplicates); before importing, check `savings movement list --source-ref <ref> --include-deleted` so user-deleted movements are not re-imported
    - `entry savings-funding set --entry-id ... --account ... [--amount ...]` marks an expense as paid from savings; also record the matching withdrawal movement
 3. Tax reserve and monthly budget:
-   - `tax-reserve config set ...` (partial updates; first call needs `--monthly-set-aside` and `--start-month`)
+   - `tax-reserve config set ...` (partial updates; first call needs `--monthly-set-aside` and `--start-month`;
+     `--extra-payment-category ID[@YYYY-MM]` (repeatable, replaces the list) adds categories whose entries the reserve pays from that month)
    - `tax-reserve payment add --amount ... [--refund] --date ...`, `tax-reserve payment list|delete`
    - `tax-reserve show [--as-of ...]` -> `TAX_RESERVE_SHORTFALL` warning when the projected payment exceeds the balance
    - `budget config set --own-transfer-label-id ...`, `budget report --month YYYY-MM [--currency ...]`

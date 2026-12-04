@@ -40,7 +40,7 @@ It helps you:
 - Budget control: monthly caps, cap history, and warning-based overspend feedback
 - Liability control: credit/debit card registry, due-day queries, debt summaries, payment events
 - Savings and attribution: named savings accounts (deposits, withdrawals, valuations), savings-funded expenses, optional bank-account links
-- Budget model: tax reserve (monthly set-aside, payments, shortfall warning) and a monthly free-money report
+- Budget model: tax reserve (monthly set-aside, payments, shortfall warning; extra payment categories counted from a chosen month) and a monthly free-money report
 - Predictable reporting: range/monthly/bimonthly/quarterly scopes with day/week/month grouping
 - Automation-ready output: stable error codes and exit behavior for workflows and agents
 
